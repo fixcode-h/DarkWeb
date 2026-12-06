@@ -22,7 +22,7 @@ export const MD_CSS = String.raw`
   --fg: #cccbc6; --fg-bright: #eeeeed; --muted: #c3c1b8; --subtle: #a09e95;
   --edge: var(--line); --hover: rgb(255 255 255 / .05); --active: var(--sel);
   --accent: #d97757; --link: var(--md-blue); --code-bg: #1f1f1d; --pre-bg: var(--code-bg); --code-chip-fg: #f0a08a; --inline-code: var(--code-chip-fg);
-  --primary: #efefef; --on-primary: #191919; --warn: #e3a752;
+  --primary: #efefef; --on-primary: #191919; --warn: #e3a752; --success: #6fbf8b; --danger: #ec7a64;
   --shadow-pop: 0 12px 36px -8px rgb(0 0 0 / .55), 0 0 0 .5px rgb(255 255 255 / .06);
   --md-editor-bg: #222220; --md-gutter: #5a5955; --md-active-line: rgb(255 255 255 / .035); --md-selection: color-mix(in oklab, #d97757 40%, transparent); --md-match: rgb(217 119 87 / .2);
   --md-syn-heading: var(--md-blue); --md-syn-em: var(--md-sand); --md-syn-link: var(--md-blue); --md-syn-code: var(--code-chip-fg); --md-syn-quote: var(--md-teal); --md-syn-mark: var(--md-violet);
@@ -44,7 +44,7 @@ export const MD_CSS = String.raw`
   --fg: #1f1e1c; --fg-bright: #0f0f12; --muted: #55534d; --subtle: #66645c;
   --hover: rgb(0 0 0 / .045);
   --accent: #c6613f; --code-bg: #f7f6f1; --code-chip-fg: #a83f22;
-  --primary: #191919; --on-primary: #fff; --warn: #935b0c;
+  --primary: #191919; --on-primary: #fff; --warn: #935b0c; --success: #2f7349; --danger: #b4372b;
   --shadow-pop: 0 10px 30px -10px rgb(60 50 30 / .25), 0 0 0 .5px rgb(60 50 30 / .08);
   --md-editor-bg: #fff; --md-gutter: #b5b2a8; --md-active-line: rgb(0 0 0 / .03); --md-selection: rgb(198 97 63 / .18); --md-match: rgb(198 97 63 / .11);
   --hl-comment: #8a877d; --hl-keyword: #a626a4; --hl-string: #3f7f3a; --hl-number: #b4560f; --hl-func: #2f63c0; --hl-type: #a06a00; --hl-attr: #b0412f; --hl-tag: #c2412d; --hl-del: #b4372b;
@@ -267,7 +267,7 @@ body { overflow: hidden; }
 .md-body .md-ln { display: inline-block; min-width: 100%; --ln-tint: transparent; background: var(--ln-tint); }
 .md-body .md-ln::before {
   counter-increment: md-ln; content: counter(md-ln); display: inline-block; position: sticky; z-index: 1; left: 0;
-  text-align: right; user-select: none; width: calc(2.2em + 12px); padding-right: 24px; margin-right: 0;
+  text-align: right; user-select: none; width: calc(max(2.2em, var(--ln-digits, 0ch)) + 12px); padding-right: 24px; margin-right: 0;
   box-shadow: calc(-1 * var(--pre-pad)) 0 0 0 var(--code-bg);
   color: color-mix(in srgb, var(--subtle) 65%, transparent);
   --ln-line: color-mix(in srgb, var(--line) 70%, transparent);
@@ -280,18 +280,122 @@ body { overflow: hidden; }
 .md-body .md-ln.md-add::before { color: var(--md-teal); }
 .md-body .md-ln.md-del::before { color: var(--md-coral); }
 
-/* 表格：圆角外框、表头浅底、细横线、隔行底色，太宽时横向滚动 */
+/*
+ * 表格（照 agent-panel 的 .chat-md table）：外面包一层 .md-table 放悬停工具条（复制、全屏），宽度跟着表格。
+ * 表格自己是滚动区：太宽横向滚，表头钉在顶上；点表头排序，短列（data-nw）不折行
+ */
 .md-body .md-table { position: relative; width: fit-content; max-width: 100%; margin-block: calc(.86 * var(--md-base)); }
-.md-body table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: separate; border-spacing: 0; margin: 0; font-size: calc(.93 * var(--md-base)); border: 1px solid var(--line); border-radius: 8px; }
+.md-body .md-table-tools {
+  position: absolute; top: -10px; right: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px;
+  border: 1px solid var(--line); border-radius: 8px; font: 12px/1.5 var(--sans); opacity: 0; translate: 0 -2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .08); backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--code-bg) 88%, transparent); transition: opacity 200ms, translate 200ms;
+}
+.md-body .md-table:hover > .md-table-tools, .md-body .md-table-tools:focus-within, .md-body .md-table-tools[data-open] { opacity: 1; translate: 0 0; }
+.md-body .md-table-tools svg { width: 14px; height: 14px; }
+.md-body .md-table-tools .md-copy { display: inline-grid; width: 24px; height: 24px; place-items: center; padding: 0; }
+/* 右边还有空的窄表格：工具条放在表格右边外面，不压表头（table.ts 的 placeTools 量出来标 data-roomy） */
+.md-body .md-table[data-roomy] > .md-table-tools { top: 0; right: auto; left: 100%; margin-left: 6px; box-shadow: none; }
+@media (hover: none) { .md-body .md-table-tools { opacity: .8; translate: 0 0; } }
+.md-body table {
+  display: block; width: max-content; max-width: 100%; overflow: auto; overflow-wrap: break-word;
+  border-collapse: separate; border-spacing: 0; margin-block: calc(.86 * var(--md-base)); font-size: calc(.93 * var(--md-base));
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.md-body .md-table > table { margin-block: 0; max-height: 80vh; }
 .md-body :is(th, td) { padding: calc(.43 * var(--md-base)) calc(.86 * var(--md-base)); border: 0 solid var(--line); border-bottom-width: 1px; text-align: left; }
-.md-body th { white-space: nowrap; color: var(--md-bright); font-weight: 600; background: color-mix(in srgb, var(--fg) 4%, var(--bg)); border-bottom-color: var(--line-strong); }
+.md-body th {
+  position: sticky; top: 0; z-index: 2; white-space: nowrap; color: var(--md-bright); font-weight: 600;
+  /* 表头钉在顶上时下面的行从它底下滚过：表头底色叠在不透明的底上，不透出下面的字 */
+  background: linear-gradient(color-mix(in srgb, var(--fg) 4%, transparent), color-mix(in srgb, var(--fg) 4%, transparent)), var(--bg);
+  border-bottom-color: var(--line-strong);
+}
+.md-body .md-table th { cursor: pointer; }
+/* 排序箭头：排着的列一直显示，别的列悬停时淡淡地提示能点 */
+.md-body .md-table th::after { content: '↑'; display: inline-block; margin-left: 4px; font-size: 12px; opacity: 0; transition: opacity 150ms; color: var(--md-blue); }
+.md-body .md-table th:hover::after { opacity: .4; }
+.md-body .md-table th[data-sort]::after { opacity: 1; }
+.md-body .md-table th[data-sort='desc']::after { content: '↓'; }
 .md-body td { vertical-align: top; }
+.md-body td[data-nw] { white-space: nowrap; }
 .md-body :is(th, td)[align="center"] { text-align: center; }
 .md-body :is(th, td)[align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
 .md-body tr:last-child td { border-bottom-width: 0; }
-.md-body tbody tr { transition: background 120ms; }
+.md-body tbody tr { transition: background 150ms; }
 .md-body tbody tr:nth-child(even) { background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
-.md-body tbody tr:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.md-body tbody tr:hover { background: color-mix(in srgb, var(--fg) 3%, transparent) !important; }
+
+/* 复制菜单（表格工具条的「复制」）：图标 + 名称 + 一行说明 */
+.md-menu { position: fixed; z-index: 20; width: 260px; padding: 4px; background: var(--pop); border: 1px solid var(--edge); border-radius: 10px; box-shadow: var(--shadow-pop); animation: md-in 140ms var(--ease-snap); }
+.md-menu button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--fg); }
+.md-menu button:hover, .md-menu button:focus-visible { background: var(--hover); }
+.md-menu svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--subtle); }
+.md-menu span { display: flex; min-width: 0; flex-direction: column; }
+.md-menu b { font-weight: 500; }
+.md-menu small { font-size: 12px; color: var(--subtle); }
+
+/* 表格全屏（照 agent-panel 的 MdTableDialog）：顶栏图标 + 标题 + 行列数，右边查找、复制、关闭 */
+.md-tfull { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 30px; background: rgb(0 0 0 / .45); animation: md-fade 140ms ease-out; }
+@keyframes md-fade { from { opacity: 0; } }
+.md-tfull-box { width: min(1100px, 100%); height: min(760px, calc(100dvh - 60px)); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--shadow-pop); overflow: hidden; animation: md-in 180ms var(--ease-snap); }
+.md-tfull-box > * { margin: 0 !important; }
+.md-tfull-head { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); font: 14px/1.5 var(--sans); }
+.md-tfull-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--hover); color: var(--subtle); }
+.md-tfull-icon svg { width: 15px; height: 15px; }
+.md-tfull-head b { font-weight: 600; color: var(--fg); }
+.md-tfull-meta { font-size: 12.5px; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.md-tfull-acts { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.md-tfull-acts .md-copy { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; border-radius: 7px; }
+.md-tfull-acts svg { width: 16px; height: 16px; }
+.md-tfull-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+.md-tfull-find { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-bottom: 1px solid var(--line); font: 13px var(--sans); color: var(--subtle); }
+.md-tfull-find[hidden] { display: none; }
+.md-tfull-find svg { width: 14px; height: 14px; }
+.md-tfull-find input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--fg); font: inherit; outline: none; }
+.md-tfull-find input:focus { border-color: var(--accent); }
+.md-tfull-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0; }
+.md-tfull-scroll .md-table { width: auto; margin: 0; }
+.md-tfull-scroll table { display: table; max-height: none; max-width: none; overflow: visible; border: 0; border-radius: 0; width: 100%; }
+.md-tfull-scroll mark { background: color-mix(in srgb, var(--md-gold) 35%, transparent); color: inherit; border-radius: 2px; }
+
+/* markdown 文档块：默认显示渲染好的正文，「源码」切到带行号的原文 */
+.md-body .md-docblock-body { padding: 12px 16px; }
+.md-body .md-docblock-body > :first-child { margin-top: 0; } .md-body .md-docblock-body > :last-child { margin-bottom: 0; }
+.md-body .md-docblock[data-view='doc'] > pre, .md-body .md-docblock[data-view='src'] > .md-docblock-body,
+.md-body .md-docblock[data-view='doc'] .md-docblock-to-doc, .md-body .md-docblock[data-view='src'] .md-docblock-to-src { display: none; }
+
+/*
+ * diff（照 agent-panel 的 .cdiff）：行号、+/− 记号、代码三栏，加的行绿底、删的行红底；
+ * 默认不折行、整块横向滚动，行号和记号钉在左边；点「折行」时折行
+ */
+.md-body .cdiff { overflow-x: auto; font-family: var(--mono); font-size: calc(.86 * var(--md-base)); line-height: 1.65; --cdiff-bg: var(--code-bg); }
+.md-body .cdiff-in { display: inline-block; min-width: 100%; padding: 4px 0; }
+.md-body .md-code[data-wrap] .cdiff-in { display: block; }
+.md-body .cdiff-row { display: flex; white-space: pre; --row-tint: transparent; --n-tint: color-mix(in oklab, var(--field) 60%, transparent); }
+.md-body .md-code[data-wrap] .cdiff-row { white-space: pre-wrap; overflow-wrap: anywhere; }
+.md-body .cdiff-n { width: 44px; flex: none; padding-right: 8px; text-align: right; color: color-mix(in srgb, var(--subtle) 70%, transparent); font-variant-numeric: tabular-nums; user-select: none; background: var(--n-tint); }
+.md-body .cdiff-s { width: 20px; flex: none; text-align: center; user-select: none; }
+.md-body .cdiff-c { flex: 1; min-width: 0; padding-right: 16px; }
+.md-body .cdiff-ctx .cdiff-c { color: color-mix(in srgb, var(--fg) 88%, transparent); }
+.md-body .cdiff-add { --row-tint: color-mix(in oklab, var(--success) 10%, transparent); --n-tint: color-mix(in oklab, var(--success) 20%, transparent); background: var(--row-tint); }
+.md-body .cdiff-del { --row-tint: color-mix(in oklab, var(--danger) 10%, transparent); --n-tint: color-mix(in oklab, var(--danger) 20%, transparent); background: var(--row-tint); }
+.md-body .cdiff-add :is(.cdiff-n, .cdiff-s) { color: var(--success); }
+.md-body .cdiff-del :is(.cdiff-n, .cdiff-s) { color: var(--danger); }
+.md-body .md-code:not([data-wrap]) :is(.cdiff-n, .cdiff-s) { position: sticky; left: 0; z-index: 1; background: linear-gradient(var(--row-tint), var(--row-tint)), var(--cdiff-bg); }
+.md-body .md-code:not([data-wrap]) .cdiff-n { background: linear-gradient(var(--n-tint), var(--n-tint)), linear-gradient(var(--row-tint), var(--row-tint)), var(--cdiff-bg); }
+.md-body .md-code:not([data-wrap]) .cdiff-n + .cdiff-s { left: 44px; }
+.md-body .cdiff-hunk { padding: 2px 12px; font: 12px/1.6 var(--sans); color: var(--subtle); user-select: none; background: color-mix(in oklab, var(--field) 70%, transparent); }
+.md-body .cdiff-hunk .cdiff-ctx { margin-left: 8px; font-family: var(--mono); opacity: .8; }
+.md-body .cdiff-note { padding: 0 12px; font-style: italic; color: color-mix(in srgb, var(--subtle) 70%, transparent); }
+.md-body .cdiff-stat { margin-right: 4px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.md-body .cdiff-stat-add { color: var(--success); } .md-body .cdiff-stat-del { color: var(--danger); }
+
+/* 数学公式：公式库加载前显示原文（等宽、淡色），块级公式居中、太宽时横向滚动 */
+.md-body .md-math:not([data-done]) { font-family: var(--mono); font-size: .9em; color: var(--subtle); }
+.md-body .md-math-block { display: block; overflow-x: auto; overflow-y: hidden; padding: 2px 0; text-align: center; }
+.md-body .md-math .katex { font-size: 1.1em; }
+.md-body .md-math-block .katex-display { margin: 0; }
+.md-body .md-math[data-done='error'] { color: var(--md-coral); }
 
 .md-body details { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .md-body .md-mermaid details { padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; }

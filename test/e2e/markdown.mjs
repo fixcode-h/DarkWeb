@@ -66,6 +66,23 @@ flowchart LR
 > [!TIP]
 > 拖动两侧边缘调宽度
 
+公式 $E = mc^2$，求和：
+
+$$
+\\sum_{i=1}^n i = \\frac{n(n+1)}{2}
+$$
+
+\`\`\`diff
+@@ -1,2 +1,2 @@
+-const a = 1;
++const a = 2;
+ ok();
+\`\`\`
+
+\`\`\`markdown
+**文档块**里的正文
+\`\`\`
+
 <img src="x" onerror="window.__pwned = 1"><script>window.__pwned = 2</script>
 <a href="javascript:window.__pwned=3" id="evil">evil</a>
 `;
@@ -132,6 +149,27 @@ async function main() {
     check('提示块', (await page.textContent('.md-alert[data-kind="tip"] .md-alert-title')) === '提示');
     await page.waitForSelector('.md-mermaid[data-done]', { timeout: 15000 }).catch(() => {});
     check('Mermaid 画成图', (await page.getAttribute('.md-mermaid', 'data-done')) === '1' && !!(await page.$('.md-mermaid .md-mermaid-svg svg .node')), await page.getAttribute('.md-mermaid', 'data-done'));
+    await page.waitForSelector('.md-math[data-done]', { timeout: 8000 }).catch(() => {});
+    check('数学公式用 KaTeX 画出', (await page.$$('.md-math[data-done="1"] .katex')).length === 2 && !!(await page.$('.md-math-block .katex-display')));
+    check('KaTeX 字体加载', await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'KaTeX_Main' && f.status === 'loaded'); }));
+    check('diff 画成三栏', (await page.textContent('.md-diff .md-code-lang')) === 'diff' && (await page.$$('.md-diff .cdiff-add')).length === 1 && (await page.textContent('.md-diff .cdiff-stat')) === '+1 −1');
+    check('markdown 代码块按文档显示，可切源码', (await page.textContent('.md-docblock-body strong')) === '文档块' && !(await page.isVisible('.md-docblock > pre')));
+    await page.click('.md-docblock [data-mdview]');
+    check('文档块切到源码', await page.isVisible('.md-docblock > pre'));
+    check('表格工具条', (await page.$$('.md-table .md-table-tools [data-table]')).length === 2);
+    check('短列不折行', (await page.$$('.md-table td[data-nw]')).length === 3);
+    await page.click('.md-table th:nth-child(3)');
+    await page.click('.md-table th:nth-child(3)');
+    check('点表头排序（降序）', (await page.$$eval('.md-table tbody tr td:nth-child(3)', (tds) => tds.map((t) => t.textContent).join(','))) === '0.7,0.3,0.1');
+    await page.click('.md-table th:nth-child(3)');
+    await page.click('.md-table [data-table="full"]');
+    check('表格全屏', (await page.textContent('.md-tfull-meta')) === '3 行 · 3 列');
+    await page.keyboard.press('Control+f');
+    await page.keyboard.type('翻译');
+    check('全屏查找筛选行', (await page.$$('.md-tfull tbody tr')).length === 1 && (await page.textContent('.md-tfull-meta')) === '1 / 3 行 · 3 列');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    check('Esc 关闭全屏', !(await page.$('.md-tfull')));
     check('任务列表', (await page.$$('.md-body .task-box')).length === 3 && (await page.$$('.md-body .task-box.checked')).length === 2);
     check('脚注', (await page.$$('.md-body .footnotes li')).length === 1);
     await page.waitForTimeout(200);
