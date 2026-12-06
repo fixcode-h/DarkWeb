@@ -1,6 +1,6 @@
 /**
  * Markdown 表格（照 fixcode-h/agent-panel 的 web/src/lib/markdown/table.ts）：外面包一层 .md-table，放悬停工具条
- * （复制成 TSV / Markdown、全屏看），点表头按这一列排序（只改显示，不动原文）；短列不折行。
+ * （复制成 TSV / Markdown），点表头按这一列排序（只改显示，不动原文）；短列不折行。
  * 前面是纯函数（单测在 test/unit/markdown-table.test.ts），后面几个直接动页面上的表格。
  */
 
@@ -112,8 +112,8 @@ export function sortByHeader(th: HTMLTableCellElement): void {
   body.append(...order.map((i) => rows[i]));
 }
 
-/** 工具条放到表格右边外面要的宽度（两个图标 + 间距） */
-const TOOLS_ROOM = 72;
+/** 工具条放到表格右边外面要的宽度（一个图标 + 间距） */
+const TOOLS_ROOM = 44;
 
 /** 窄表格（右边还有空）：工具条挪到表格右边外面，不压最后一列的表头；宽到占满一行的才浮在右上角 */
 export function placeTools(root: HTMLElement): void {
