@@ -281,8 +281,8 @@ body { overflow: hidden; }
 .md-body .md-ln.md-del::before { color: var(--md-coral); }
 
 /*
- * 表格（照 agent-panel 的 .chat-md table）：外面包一层 .md-table 放悬停工具条（复制、全屏），宽度跟着表格。
- * 表格自己是滚动区：太宽横向滚，表头钉在顶上；点表头排序，短列（data-nw）不折行
+ * 表格（照 agent-panel 的 .chat-md table）：外面包一层 .md-table 放悬停工具条（复制），宽度跟着表格。
+ * 整张直接显示在页面上（不限高），太宽时横向滚；点表头排序，短列（data-nw）不折行
  */
 .md-body .md-table { position: relative; width: fit-content; max-width: 100%; margin-block: calc(.86 * var(--md-base)); }
 .md-body .md-table-tools {
@@ -302,7 +302,7 @@ body { overflow: hidden; }
   border-collapse: separate; border-spacing: 0; margin-block: calc(.86 * var(--md-base)); font-size: calc(.93 * var(--md-base));
   border: 1px solid var(--line); border-radius: 8px;
 }
-.md-body .md-table > table { margin-block: 0; max-height: 80vh; }
+.md-body .md-table > table { margin-block: 0; }
 .md-body :is(th, td) { padding: calc(.43 * var(--md-base)) calc(.86 * var(--md-base)); border: 0 solid var(--line); border-bottom-width: 1px; text-align: left; }
 .md-body th {
   position: sticky; top: 0; z-index: 2; white-space: nowrap; color: var(--md-bright); font-weight: 600;
@@ -333,30 +333,6 @@ body { overflow: hidden; }
 .md-menu span { display: flex; min-width: 0; flex-direction: column; }
 .md-menu b { font-weight: 500; }
 .md-menu small { font-size: 12px; color: var(--subtle); }
-
-/* 表格全屏（照 agent-panel 的 MdTableDialog）：顶栏图标 + 标题 + 行列数，右边查找、复制、关闭 */
-.md-tfull { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 30px; background: rgb(0 0 0 / .45); animation: md-fade 140ms ease-out; }
-@keyframes md-fade { from { opacity: 0; } }
-.md-tfull-box { width: min(1100px, 100%); height: min(760px, calc(100dvh - 60px)); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--shadow-pop); overflow: hidden; animation: md-in 180ms var(--ease-snap); }
-.md-tfull-box > * { margin: 0 !important; }
-.md-tfull-head { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); font: 14px/1.5 var(--sans); }
-.md-tfull-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--hover); color: var(--subtle); }
-.md-tfull-icon svg { width: 15px; height: 15px; }
-.md-tfull-head b { font-weight: 600; color: var(--fg); }
-.md-tfull-meta { font-size: 12.5px; color: var(--subtle); font-variant-numeric: tabular-nums; }
-.md-tfull-acts { margin-left: auto; display: flex; align-items: center; gap: 2px; }
-.md-tfull-acts .md-copy { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; border-radius: 7px; }
-.md-tfull-acts svg { width: 16px; height: 16px; }
-.md-tfull-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
-.md-tfull-find { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-bottom: 1px solid var(--line); font: 13px var(--sans); color: var(--subtle); }
-.md-tfull-find[hidden] { display: none; }
-.md-tfull-find svg { width: 14px; height: 14px; }
-.md-tfull-find input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--fg); font: inherit; outline: none; }
-.md-tfull-find input:focus { border-color: var(--accent); }
-.md-tfull-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0; }
-.md-tfull-scroll .md-table { width: auto; margin: 0; }
-.md-tfull-scroll table { display: table; max-height: none; max-width: none; overflow: visible; border: 0; border-radius: 0; width: 100%; }
-.md-tfull-scroll mark { background: color-mix(in srgb, var(--md-gold) 35%, transparent); color: inherit; border-radius: 2px; }
 
 /* markdown 文档块：默认显示渲染好的正文，「源码」切到带行号的原文 */
 .md-body .md-docblock-body { padding: 12px 16px; }
