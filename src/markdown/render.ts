@@ -35,6 +35,9 @@ import swift from 'highlight.js/lib/languages/swift';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 import yaml from 'highlight.js/lib/languages/yaml';
+import { mathPlugin } from './math';
+import { markdownDiff } from './diff';
+import { narrowColumns } from './table';
 
 const LANGS = { bash, c, cpp, csharp, css, diff, dockerfile, go, ini, java, javascript, json, kotlin, lua, markdown, php, plaintext, powershell, python, ruby, rust, scss, shell, sql, swift, typescript, xml, yaml };
 for (const [name, lang] of Object.entries(LANGS)) hljs.registerLanguage(name, lang);
@@ -116,10 +119,12 @@ const ALERT_RE = /^\[!(note|tip|important|warning|caution)\]\s*/i;
 function createMd(): MarkdownIt {
   const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
   md.use(footnote as unknown as PluginSimple);
+  md.use(mathPlugin);
   md.enable(['strikethrough', 'table']);
 
-  // 块级开标签带上源码行号
+  // 块级开标签带上源码行号（文档块里嵌套渲染的不带：行号对不上外面的源码）
   md.core.ruler.push('drak_line', (state) => {
+    if ((state.env as Env).nested) return;
     for (const t of state.tokens) {
       if (t.map && t.nesting >= 0 && t.block && t.type !== 'inline') t.attrSet('data-line', String(t.map[0]));
     }
@@ -186,8 +191,41 @@ function createMd(): MarkdownIt {
     }
   });
 
-  // 表格外面包一层：圆角外框、太宽时横向滚动
-  md.renderer.rules.table_open = (tokens, idx, opts, _env, self) => `<div class="md-table">${self.renderToken(tokens, idx, opts)}`;
+  // 表格：记下原文（复制成 Markdown 用）和数据行数；短列的格子标 data-nw 不折行（照 agent-panel 的 narrowColumns）
+  md.core.ruler.push('drak_table', (state) => {
+    const toks = state.tokens;
+    const lines = state.src.split('\n');
+    for (let i = 0; i < toks.length; i++) {
+      if (toks[i].type !== 'table_open') continue;
+      const open = toks[i];
+      const rows: string[][] = [];
+      const cells: Token[][] = [];
+      let body = 0;
+      let inBody = false;
+      for (let j = i + 1; j < toks.length && toks[j].type !== 'table_close'; j++) {
+        const t = toks[j];
+        if (t.type === 'tbody_open') inBody = true;
+        else if (t.type === 'tr_open') {
+          rows.push([]);
+          cells.push([]);
+          if (inBody) body++;
+        } else if ((t.type === 'th_open' || t.type === 'td_open') && rows.length) {
+          rows[rows.length - 1].push(toks[j + 1]?.type === 'inline' ? toks[j + 1].content : '');
+          cells[cells.length - 1].push(t);
+        }
+      }
+      const narrow = narrowColumns(rows);
+      for (const row of cells) row.forEach((c, k) => c.type === 'td_open' && narrow[k] && c.attrSet('data-nw', ''));
+      const raw = open.map ? lines.slice(open.map[0], open.map[1]).join('\n') : '';
+      open.meta = { raw, rows: body };
+    }
+  });
+
+  // 表格外面包一层：圆角外框、太宽时横向滚动；工具条（复制、全屏）由页面补上（table-ui.ts）
+  md.renderer.rules.table_open = (tokens, idx, opts, _env, self) => {
+    const meta = (tokens[idx].meta ?? {}) as { raw?: string; rows?: number };
+    return `<div class="md-table" data-rows="${meta.rows ?? 0}" data-src="${escapeHtml(meta.raw ?? '')}">${self.renderToken(tokens, idx, opts)}`;
+  };
   md.renderer.rules.table_close = (tokens, idx, opts, _env, self) => `${self.renderToken(tokens, idx, opts)}</div>\n`;
 
   // 段落里只有一张带替代文字的图：文字放到图下面当图注（README 里一排徽章不加）
@@ -200,13 +238,19 @@ function createMd(): MarkdownIt {
   };
 
   // 代码块：一张卡片，按行切开带行号；顶栏（语言、行数、折行、复制）由页面补上。mermaid 先放源码，页面再画成图
-  md.renderer.rules.fence = (tokens, idx) => {
+  md.renderer.rules.fence = (tokens, idx, _opts, env: Env) => {
     const t = tokens[idx];
-    const lang = t.info.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-    const line = t.map ? ` data-line="${t.map[0]}"` : '';
+    const info = t.info.trim();
+    const lang = info.split(/\s+/)[0]?.toLowerCase() ?? '';
+    const line = t.map && !env.nested ? ` data-line="${t.map[0]}"` : '';
     if (lang === 'mermaid') {
       const src = lineSpans(escapeHtml(t.content));
       return `<div class="md-mermaid"${line}><pre><code>${src.html}</code></pre></div>\n`;
+    }
+    // diff 画成行号、记号、代码三栏（diff.ts）；夹着别的文字认不出时照普通代码块画
+    if (lang === 'diff' || lang === 'patch') {
+      const d = markdownDiff(t.content, info, hljs, line);
+      if (d) return d;
     }
     let body: string;
     try {
@@ -216,17 +260,68 @@ function createMd(): MarkdownIt {
     }
     const lines = lineSpans(body, lang === 'diff' || lang === 'patch');
     const label = lang ? ` data-lang="${escapeHtml(lang)}"` : '';
-    return `<div class="md-code"${line}${label} data-lines="${lines.count}"><pre><code class="hljs">${lines.html}</code></pre></div>\n`;
+    // 信息串里的 start=48：行号从文件里的真实行开始（页面按 data-start 设计数器）
+    const start = Number(/(?:^|\s)start=(\d+)/.exec(info)?.[1] ?? 1);
+    const from = start > 1 ? ` data-start="${start}"` : '';
+    const pre = `<pre><code class="hljs">${lines.html}</code></pre>`;
+    // markdown 代码块默认按文档画（里面的表格、图照常画），顶栏「源码」切回带行号的原文；复制始终复制原文
+    if (DOC_LANGS.has(lang)) {
+      const inner = md.render(widenDocFences(t.content), { nested: true } satisfies Env);
+      return `<div class="md-code md-docblock"${line}${label}${from} data-lines="${lines.count}" data-view="doc" data-src="${escapeHtml(t.content)}"><div class="md-docblock-body">${inner}</div>${pre}</div>\n`;
+    }
+    return `<div class="md-code"${line}${label}${from} data-lines="${lines.count}">${pre}</div>\n`;
   };
   return md;
 }
 
 let instance: MarkdownIt | null = null;
 
+/** 渲染时带的环境：nested 是文档块里嵌套渲染的一段 */
+interface Env {
+  nested?: boolean;
+}
+
+/** 按文档显示的代码块语言 */
+const DOC_LANGS = new Set(['markdown', 'md']);
+
+/**
+ * 包着 mermaid 等代码块的 ```markdown：里面第一个 ``` 会把外层提前关掉，后半截掉出代码块乱成一团。
+ * 解析前把这种外层围栏加长到比里面最长的围栏多一个反引号；里面一行裸 ``` 在没有打开的内层时才算外层的结尾。
+ * 照搬 agent-panel 的 doc-block.ts；只改围栏长度，不增删行，data-line 照样对得上
+ */
+export function widenDocFences(doc: string): string {
+  if (!/^ {0,3}`{3,}\s*(?:markdown|md)\b/im.test(doc)) return doc;
+  const lines = doc.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const open = /^( {0,3})(`{3,})(\s*(?:markdown|md)\b.*)$/i.exec(lines[i]);
+    if (!open) continue;
+    let inner = 0;
+    let longest = 0;
+    let end = -1;
+    for (let j = i + 1; j < lines.length; j++) {
+      const f = /^ {0,3}(`{3,})(.*)$/.exec(lines[j]);
+      if (!f) continue;
+      longest = Math.max(longest, f[1].length);
+      if (f[2].trim()) inner++;
+      else if (inner) inner--;
+      else {
+        end = j;
+        break;
+      }
+    }
+    if (end < 0 || longest < open[2].length) continue;
+    const fence = '`'.repeat(longest + 1);
+    lines[i] = `${open[1]}${fence}${open[3]}`;
+    lines[end] = lines[end].replace(/`{3,}/, fence);
+    i = end;
+  }
+  return lines.join('\n');
+}
+
 export function renderMarkdown(src: string): Rendered {
   const md = (instance ??= createMd());
-  const env = {};
-  const tokens = md.parse(src, env);
+  const env: Env = {};
+  const tokens = md.parse(widenDocFences(src), env);
   const headings: Heading[] = [];
   const used = new Map<string, number>();
   let plain = '';

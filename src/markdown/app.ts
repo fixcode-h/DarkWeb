@@ -124,7 +124,7 @@ class MarkdownPage {
   private syncing = false;
   private blocks: { line: number; el: HTMLElement }[] = [];
   /** 代码块顶栏、Mermaid 图 */
-  private fx = new Blocks(this.body, () => this.resolvedTheme());
+  private fx = new Blocks(this.body, () => this.resolvedTheme(), (text) => this.toast(text, true));
 
   constructor(source: string) {
     this.saved = source;

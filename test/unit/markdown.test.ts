@@ -86,8 +86,8 @@ describe('Markdown：渲染', () => {
     expect(out).toMatch(/<blockquote data-line="3">/);
   });
   it('表格包一层；单独一张带说明的图加图注，一排徽章不加', () => {
-    expect(r.html).toContain('<div class="md-table"><table');
-    expect(renderMarkdown('| a | b |\n|:-:|--:|\n| 1 | 2 |').html).toContain('<td align="right">2</td>');
+    expect(r.html).toMatch(/<div class="md-table" data-rows="\d+" data-src="[^"]*"><table/);
+    expect(renderMarkdown('| a | b |\n|:-:|--:|\n| 1 | 2 |').html).toContain('<td align="right" data-nw="">2</td>');
     expect(renderMarkdown('![架构图](a.png)').html).toContain('<span class="md-cap">架构图</span>');
     expect(renderMarkdown('![ci](a.svg) ![license](b.svg)').html).not.toContain('md-cap');
   });

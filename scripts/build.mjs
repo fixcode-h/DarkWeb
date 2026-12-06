@@ -28,6 +28,20 @@ const common = {
   define: { __DRAK_STORE__: 'false' },
 };
 
+// KaTeX 字体按 base64 打进 markdown-katex.js（src/markdown/katex/entry.ts 用 FontFace 从内存加载）
+const katexFonts = {
+  name: 'katex-fonts',
+  setup(b) {
+    b.onResolve({ filter: /^katex-fonts$/ }, () => ({ path: 'katex-fonts', namespace: 'katex-fonts' }));
+    b.onLoad({ filter: /.*/, namespace: 'katex-fonts' }, () => {
+      const dir = join(root, 'node_modules/katex/dist/fonts');
+      const map = {};
+      for (const f of readdirSync(dir)) if (f.endsWith('.woff2')) map[f.slice(0, -6)] = readFileSync(join(dir, f)).toString('base64');
+      return { contents: `export default ${JSON.stringify(map)}`, loader: 'js' };
+    });
+  },
+};
+
 await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/background/sw.ts')], outfile: join(dist, 'sw.js'), format: 'esm' }),
   build({ ...common, entryPoints: [join(root, 'src/content/index.ts')], outfile: join(dist, 'content.js'), format: 'iife' }),
@@ -54,6 +68,8 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/markdown/app.ts')], outfile: join(dist, 'markdown.js'), format: 'iife' }),
   // Mermaid 画图库（约 5MB）：只在文件里真有 mermaid 代码块时才由后台注入；体积大，始终压缩、不带 sourcemap
   build({ ...common, minify: true, sourcemap: false, entryPoints: [join(root, 'src/markdown/mermaid/entry.ts')], outfile: join(dist, 'markdown-mermaid.js'), format: 'iife' }),
+  // KaTeX 数学公式（含字体约 600KB）：文件里有公式时才由后台注入
+  build({ ...common, minify: true, sourcemap: false, plugins: [katexFonts], entryPoints: [join(root, 'src/markdown/katex/entry.ts')], outfile: join(dist, 'markdown-katex.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/markdown/options.ts')], outfile: join(dist, 'markdown-options.js'), format: 'iife' }),
 ]);
 
