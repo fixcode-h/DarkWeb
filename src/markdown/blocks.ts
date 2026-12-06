@@ -7,19 +7,48 @@
  */
 import type { Mermaid } from 'mermaid';
 import { enhanceMermaid, mermaidAction, mermaidErrorHtml, mermaidHtml, mermaidLayout, mermaidThemeVars } from './mermaid/fx';
+import type { DrakKatex } from './katex/entry';
+import { decorateTables, onTableClick, type Toast } from './table-ui';
+import { placeTools } from './table';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** 代码块顶栏：语言名 + 行数，右边折行和复制 */
-function codeBar(name: string, count: number): HTMLElement {
+/** 代码块顶栏：语言名 + 行数，右边（diff 的增删数、文档块的「源码」）折行和复制 */
+function codeBar(name: string, count: number, extra = ''): HTMLElement {
   const bar = document.createElement('div');
   bar.className = 'md-code-bar';
   const n = count > 1 ? ` <small>· ${count} 行</small>` : '';
   bar.innerHTML =
-    `<span class="md-code-lang">${escape(name)}${n}</span><span class="md-code-acts">` +
+    `<span class="md-code-lang">${escape(name)}${n}</span><span class="md-code-acts">${extra}` +
     '<button type="button" class="md-copy" data-wrap>折行</button>' +
     '<button type="button" class="md-copy" data-copy><span class="swap"><span>复制</span><span>已复制</span></span></button></span>';
   return bar;
+}
+
+/** diff 顶栏的增删数：+n 绿、−n 红 */
+const diffStat = (add: string, del: string) =>
+  `<span class="cdiff-stat"><span class="cdiff-stat-add">+${escape(add)}</span> <span class="cdiff-stat-del">−${escape(del)}</span></span>`;
+/** 文档块的「源码 / 文档」切换 */
+const DOC_TOGGLE = '<button type="button" class="md-copy" data-mdview><span class="md-docblock-to-src">源码</span><span class="md-docblock-to-doc">文档</span></button>';
+
+let katexLoading: Promise<DrakKatex | null> | null = null;
+/** 请后台注入公式库（同 mermaid），第一次用时把样式表放进页面、字体加上 */
+function loadKatex(): Promise<DrakKatex | null> {
+  const g = globalThis as { __drakKatex?: DrakKatex };
+  katexLoading ??= (g.__drakKatex ? Promise.resolve({ ok: true }) : chrome.runtime.sendMessage({ type: 'md:katex' }))
+    .then((r: { ok?: boolean } | undefined) => (r?.ok ? (g.__drakKatex ?? null) : null))
+    .catch(() => null)
+    .then((k) => {
+      if (!k) katexLoading = null;
+      else {
+        k.loadFonts();
+        const style = document.createElement('style');
+        style.textContent = k.css;
+        (document.head ?? document.documentElement).appendChild(style);
+      }
+      return k;
+    });
+  return katexLoading;
 }
 
 let loading: Promise<Mermaid | null> | null = null;
@@ -49,19 +78,50 @@ export class Blocks {
   constructor(
     private root: HTMLElement,
     private theme: () => string,
-  ) {}
+    private toast: Toast = () => {},
+  ) {
+    // 窗口宽度变了，窄表格的工具条重新量放哪
+    new ResizeObserver(() => placeTools(root)).observe(root);
+  }
 
   /** 正文换过一遍内容后调用 */
   decorate(): void {
     for (const box of this.root.querySelectorAll<HTMLElement>('.md-code')) {
-      box.prepend(codeBar(box.dataset.lang || 'text', Number(box.dataset.lines) || 1));
+      const diff = box.classList.contains('md-diff');
+      const extra = diff ? diffStat(box.dataset.add ?? '0', box.dataset.del ?? '0') : box.classList.contains('md-docblock') ? DOC_TOGGLE : '';
+      box.prepend(codeBar(box.dataset.lang || 'text', diff ? 0 : Number(box.dataset.lines) || 1, extra));
+      // start=48：行号从 48 开始；行号上了千位时行号列按位数放宽
+      const start = Number(box.dataset.start) || 1;
+      const code = box.querySelector<HTMLElement>(':scope > pre > code');
+      if (code && start > 1) code.style.counterReset = `md-ln ${start - 1}`;
+      const digits = String(start + (Number(box.dataset.lines) || 1) - 1).length;
+      if (code && digits > 3) code.style.setProperty('--ln-digits', `${digits}ch`);
     }
+    decorateTables(this.root);
+    void this.drawMath();
     const boxes = [...this.root.querySelectorAll<HTMLElement>('.md-mermaid')];
     for (const box of boxes) {
       box.dataset.src = box.querySelector('code')?.textContent ?? '';
       box.insertAdjacentHTML('afterbegin', '<div class="md-code-bar"><span class="md-code-lang">mermaid <small>· 正在绘制</small></span></div>');
     }
     if (boxes.length) void this.drawAll(boxes);
+  }
+
+  /** 数学公式：占位里是原文，公式库加载好后换成公式；写错的公式标红显示原文，不让一个错公式把整页弄空 */
+  private async drawMath(): Promise<void> {
+    const boxes = [...this.root.querySelectorAll<HTMLElement>('.md-math:not([data-done])')];
+    if (!boxes.length) return;
+    const katex = await loadKatex();
+    if (!katex) return;
+    for (const el of boxes) {
+      if (!el.isConnected) continue;
+      el.dataset.done = '1';
+      try {
+        katex.render(el.dataset.tex ?? '', el, { displayMode: el.classList.contains('md-math-block'), throwOnError: false });
+      } catch {
+        el.dataset.done = 'error';
+      }
+    }
   }
 
   /** 换主题后图的配色要重算：清掉缓存，重画还在页面上的图 */
@@ -157,6 +217,14 @@ export class Blocks {
       mermaidAction(mmd);
       return true;
     }
+    if (onTableClick(e, this.toast)) return true;
+    // markdown 文档块：文档 / 源码切换（只切这一块）
+    const view = t.closest<HTMLElement>('[data-mdview]');
+    if (view) {
+      const box = view.closest<HTMLElement>('.md-docblock');
+      if (box) box.dataset.view = box.dataset.view === 'src' ? 'doc' : 'src';
+      return true;
+    }
     const wrap = t.closest<HTMLElement>('.md-code [data-wrap]');
     if (wrap) {
       const box = wrap.closest<HTMLElement>('.md-code')!;
@@ -166,7 +234,9 @@ export class Blocks {
     }
     const btn = t.closest<HTMLElement>('.md-code [data-copy]');
     if (btn) {
-      const code = btn.closest('.md-code')?.querySelector('code')?.textContent ?? '';
+      // diff、文档块画出来的样子和原文不一样：复制原文（data-src）
+      const box = btn.closest<HTMLElement>('.md-code');
+      const code = box?.dataset.src ?? box?.querySelector('pre code')?.textContent ?? '';
       void navigator.clipboard.writeText(code).then(() => {
         const swap = btn.querySelector<HTMLElement>('.swap');
         swap?.setAttribute('data-done', '');
