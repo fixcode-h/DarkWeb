@@ -31,11 +31,25 @@ const diffStat = (add: string, del: string) =>
 /** 文档块的「源码 / 文档」切换 */
 const DOC_TOGGLE = '<button type="button" class="md-copy" data-mdview><span class="md-docblock-to-src">源码</span><span class="md-docblock-to-doc">文档</span></button>';
 
+/**
+ * 请后台把画图库 / 公式库注入到当前页面；“存为 Markdown”的编辑页是扩展自己的页面，后台注入不了，直接用 <script> 加载
+ */
+function inject(type: 'md:mermaid' | 'md:katex'): Promise<{ ok?: boolean } | undefined> {
+  if (location.protocol !== 'chrome-extension:') return chrome.runtime.sendMessage({ type });
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = type === 'md:mermaid' ? 'markdown-mermaid.js' : 'markdown-katex.js';
+    s.onload = () => resolve({ ok: true });
+    s.onerror = () => resolve({ ok: false });
+    document.head.appendChild(s);
+  });
+}
+
 let katexLoading: Promise<DrakKatex | null> | null = null;
 /** 请后台注入公式库（同 mermaid），第一次用时把样式表放进页面、字体加上 */
 function loadKatex(): Promise<DrakKatex | null> {
   const g = globalThis as { __drakKatex?: DrakKatex };
-  katexLoading ??= (g.__drakKatex ? Promise.resolve({ ok: true }) : chrome.runtime.sendMessage({ type: 'md:katex' }))
+  katexLoading ??= (g.__drakKatex ? Promise.resolve({ ok: true }) : inject('md:katex'))
     .then((r: { ok?: boolean } | undefined) => (r?.ok ? (g.__drakKatex ?? null) : null))
     .catch(() => null)
     .then((k) => {
@@ -59,8 +73,7 @@ let seq = 0;
 function loadMermaid(): Promise<Mermaid | null> {
   const g = globalThis as { __drakMermaid?: Mermaid };
   if (g.__drakMermaid) return Promise.resolve(g.__drakMermaid);
-  loading ??= chrome.runtime
-    .sendMessage({ type: 'md:mermaid' })
+  loading ??= inject('md:mermaid')
     .then((r: { ok?: boolean } | undefined) => (r?.ok ? (g.__drakMermaid ?? null) : null))
     .catch(() => null)
     .then((m) => {

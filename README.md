@@ -32,6 +32,10 @@ npm run test:e2e     # 构建后在本地仿真的知乎 / B 站页面上跑端�
 | `src/markdown/` | Markdown 文件：识别 .md 源文件页（`match.ts`、`detect.ts`）、渲染（markdown-it + highlight.js，图表用 Mermaid）、编辑器（CodeMirror 6）、保存与草稿、设置 |
 | `src/translate/` | 网页翻译：引擎（Google / 微软 / DeepL / AI 大模型）、后台调度、页面渲染、弹窗一栏与翻译设置页 |
 | `src/sniff/` | 资源嗅探：按需监听媒体请求、m3u8 / mpd 解析、分片下载与 AES-128 解密、TS 转 MP4、分片 MP4 音视频合并（离屏文档）、侧边“嗅探”按钮、视频悬浮按钮、弹窗资源卡片和设置；`bili/` 是 B 站适配器 |
+| `src/shot/` | 截图：可见区域 / 整页 / 选区，页面配合脚本（滚动、藏固定元素、拖选框）、结果页（IndexedDB 暂存） |
+| `src/qr/` | 二维码：生成（qrcode-generator）、识别（jsQR）、右键菜单、页面上的结果面板 |
+| `src/tools/` | 弹窗“工具”卡片：截图、阅读模式、存为 Markdown、二维码 |
+| `src/sync/`、`src/i18n/` | 设置跨设备同步；英文界面（词表、渲染后换文字） |
 | `src/update/` | 检查更新：从 GitHub Releases 取新版本和改动列表、弹窗提示、设置页“版本与更新” |
 | `src/popup/`、`src/options/`、`src/ui/` | 弹窗、设置页、两者共用的外观控件 |
 | `test/unit/`、`test/e2e/` | 单元测试；端到端验收（本地仿真页面；`translate.mjs` 用本地假引擎验收翻译，`enhance.mjs` 验收阅读增强，`markdown.mjs` 验收 Markdown 渲染与编辑） |
@@ -91,7 +95,18 @@ npm run test:e2e     # 构建后在本地仿真的知乎 / B 站页面上跑端�
 - 解除复制限制：在“解除复制限制的网站”里的网站（或页面右键“解除 / 恢复本站复制限制”）可以随意选中、复制、右键，复制时不带“著作权归作者所有”尾巴。CSDN 默认处理：代码块“登录后复制”直接复制，正文和折叠代码自动展开
 - 外链直达：知乎、CSDN、简书、掘金、微博、少数派、Gitee、豆瓣等网站的“即将离开”中转页直接跳到目标网址（`src/enhance/direct-link-rules.ts`），设置页可关
 - YouTube 双语字幕：播放器右下角“译”按钮或设置页开关，原字幕下方显示译文（翻译设置里的目标语言），自动生成的字幕也能用；默认关闭
+- 视频倍速和画中画：鼠标停在视频上时左上角出现小条（倍速 0.5–3 倍、画中画）；快捷键 `Alt+.` 加速、`Alt+,` 减速、`Alt+0` 恢复、`Alt+P` 画中画，作用于鼠标下或正在播放的视频；同一页面换下一个视频沿用倍速（`src/enhance/video.ts`，所有框架都运行）
+- 悬停翻译段落：鼠标停在一段文字上按一下 Ctrl（翻译设置里可换成 Alt / Shift），译文出现在这段下面，再按收起；按住不放移到别的段落接着翻；和别的键组合（Ctrl+C）不触发（`src/translate/hover.ts`）
 - 阅读模式和屏蔽元素默认没有快捷键，可在 `chrome://extensions/shortcuts` 设置
+
+## 工具：截图、二维码、存为 Markdown
+
+弹窗“工具”卡片和页面右键菜单：
+
+- 截图（`src/shot/`）：选区（在页面上拖选，Esc 取消）、整页（自动一屏一屏滚动后拼成长图，第一屏以后藏起固定顶栏；页面在内部容器里滚动时截那个容器；最长 30000 像素）、可见区域。后台用 `captureVisibleTab`（每秒最多两次，排队调用），拼接在 OffscreenCanvas 里，结果存进 IndexedDB 后在新标签页打开结果页，可复制图片、下载 PNG。快捷键可在 `chrome://extensions/shortcuts` 设置
+- 二维码（`src/qr/`）：弹窗里显示当前网址的二维码（可下载）；右键页面或链接“生成二维码”；右键图片“识别图中二维码”（jsQR，取不到图片时截屏识别），结果显示在页面右上角，可复制、打开链接
+- 存为 Markdown：用阅读模式同一套 Readability 抽正文，转成 Markdown（`src/enhance/to-markdown.ts`：标题、列表、引用、代码块带语言、表格、图片和链接用绝对地址），在扩展自己的页面 `md-page.html` 里用 Markdown 编辑器打开，可编辑、保存到本地、下载。阅读模式工具条上也有入口
+- 端到端验收：`node test/e2e/tools.mjs`
 
 ## GitHub 加速下载
 

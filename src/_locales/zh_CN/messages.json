@@ -25,5 +25,8 @@
   },
   "cmd_pick_element": {
     "message": "屏蔽页面元素（点选隐藏）"
+  },
+  "cmd_screenshot": {
+    "message": "截图（拖动选择区域）"
   }
 }

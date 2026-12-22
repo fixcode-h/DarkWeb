@@ -13,6 +13,8 @@ import '../update/background';
 import '../ghaccel/background';
 import '../sniff/background';
 import '../sync/background';
+import '../shot/background';
+import '../qr/background';
 import {
   CACHE_PREFIX,
   DEFAULT_SETTINGS,

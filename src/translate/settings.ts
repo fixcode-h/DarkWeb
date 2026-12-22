@@ -29,6 +29,14 @@ export interface TranslateSettings {
   llm: LlmConfig;
   /** 页面侧边的翻译快捷按钮 */
   fab: FabSettings;
+  /** 按住修饰键把鼠标停在段落上，翻译这一段 */
+  hover: HoverSettings;
+}
+
+export type HoverKey = 'Control' | 'Alt' | 'Shift';
+export interface HoverSettings {
+  enabled: boolean;
+  key: HoverKey;
 }
 
 export interface FabSettings {
@@ -69,6 +77,7 @@ export const DEFAULT_TRANSLATE: TranslateSettings = {
   deeplKey: '',
   llm: { baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini' },
   fab: { enabled: true, side: 'right', y: 0.62, hiddenSites: [] },
+  hover: { enabled: true, key: 'Control' },
 };
 
 export const ENGINE_NAMES: Record<EngineId, string> = {
@@ -88,6 +97,7 @@ export function normalizeTranslate(raw: unknown): TranslateSettings {
   const d = DEFAULT_TRANSLATE;
   const llm = (typeof r.llm === 'object' && r.llm ? r.llm : {}) as Partial<LlmConfig>;
   const fab = (typeof r.fab === 'object' && r.fab ? r.fab : {}) as Partial<FabSettings>;
+  const hover = (typeof r.hover === 'object' && r.hover ? r.hover : {}) as Partial<HoverSettings>;
   return {
     engine: pick(r.engine, ['google', 'microsoft', 'deepl', 'llm'] as const, d.engine),
     target: str(r.target, d.target) || d.target,
@@ -108,6 +118,10 @@ export function normalizeTranslate(raw: unknown): TranslateSettings {
       side: 'right',
       y: typeof fab.y === 'number' && isFinite(fab.y) ? Math.min(0.95, Math.max(0.05, fab.y)) : d.fab.y,
       hiddenSites: strings(fab.hiddenSites),
+    },
+    hover: {
+      enabled: typeof hover.enabled === 'boolean' ? hover.enabled : d.hover.enabled,
+      key: pick(hover.key, ['Control', 'Alt', 'Shift'] as const, d.hover.key),
     },
   };
 }

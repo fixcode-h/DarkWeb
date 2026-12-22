@@ -99,6 +99,7 @@ class Fab {
     const host = document.createElement('div');
     host.setAttribute('translate', 'no');
     host.className = 'notranslate';
+    host.setAttribute('data-drak-ui', '');
     host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483646';
     const root = host.attachShadow({ mode: 'closed' });
     localizeRoot(root);

@@ -25,6 +25,9 @@ function render(): void {
   $('subsEnabled').checked = s.subtitles.enabled;
   $('directLink').checked = s.directLink.enabled;
   $('unlockCsdn').checked = s.unlock.csdn;
+  $('videoEnabled').checked = s.video.enabled;
+  $('videoOverlay').checked = s.video.overlay;
+  $('videoOverlay').disabled = !s.video.enabled;
   $<HTMLTextAreaElement>('unlockSites').value = s.unlock.sites.join('\n');
   $<HTMLSelectElement>('selTrigger').value = s.selection.trigger;
   $<HTMLSelectElement>('selTrigger').disabled = !s.selection.enabled;
@@ -135,6 +138,8 @@ async function main(): Promise<void> {
   bind('subsEnabled', 'change', (el) => (s.subtitles.enabled = el.checked));
   bind('directLink', 'change', (el) => (s.directLink.enabled = el.checked));
   bind('unlockCsdn', 'change', (el) => (s.unlock.csdn = el.checked));
+  bind('videoEnabled', 'change', (el) => (s.video.enabled = el.checked));
+  bind('videoOverlay', 'change', (el) => (s.video.overlay = el.checked));
   $<HTMLTextAreaElement>('unlockSites').addEventListener('change', (e) => {
     s.unlock.sites = parseSiteLines((e.target as HTMLTextAreaElement).value, siteKeyOf);
     $<HTMLTextAreaElement>('unlockSites').value = s.unlock.sites.join('\n');

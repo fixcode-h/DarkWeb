@@ -25,5 +25,8 @@
   },
   "cmd_pick_element": {
     "message": "Hide page element (click to pick)"
+  },
+  "cmd_screenshot": {
+    "message": "Take a screenshot (drag to select an area)"
   }
 }
