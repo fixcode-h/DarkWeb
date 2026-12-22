@@ -29,6 +29,13 @@ export function sanitizeArticle(html: string, base: string): DocumentFragment {
       }
       for (const a of Array.from(el.attributes)) {
         const name = a.name.toLowerCase();
+        // 代码块只留标明语言的类名（转 Markdown 时要用），别的类名一律去掉
+        if (name === 'class' && (el.tagName === 'PRE' || el.tagName === 'CODE')) {
+          const lang = /(?:^|\s)((?:language|lang)-[\w+#.-]+)/.exec(a.value)?.[1];
+          if (lang) el.setAttribute('class', lang);
+          else el.removeAttribute('class');
+          continue;
+        }
         if (!ATTRS.has(name)) {
           el.removeAttribute(a.name);
           continue;

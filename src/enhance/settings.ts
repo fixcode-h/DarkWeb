@@ -45,6 +45,8 @@ export interface EnhanceSettings {
   unlock: { sites: string[]; csdn: boolean };
   /** 外链直达：知乎、CSDN、简书、掘金等网站的“即将离开”中转页直接跳到目标网址 */
   directLink: { enabled: boolean };
+  /** 视频倍速和画中画：鼠标停在视频上时左上角的小按钮（overlay）和快捷键 */
+  video: { enabled: boolean; overlay: boolean };
 }
 
 export type ReaderTheme = 'auto' | 'dark' | 'light' | 'sepia';
@@ -71,6 +73,7 @@ export const DEFAULT_ENHANCE: EnhanceSettings = {
   subtitles: { enabled: false },
   unlock: { sites: [], csdn: true },
   directLink: { enabled: true },
+  video: { enabled: true, overlay: true },
 };
 
 export const READER_FONT_SIZES = [14, 16, 18, 20, 22, 24, 28] as const;
@@ -128,6 +131,7 @@ export function normalizeEnhance(raw: unknown): EnhanceSettings {
       csdn: bool(obj(r.unlock).csdn, d.unlock.csdn),
     },
     directLink: { enabled: bool(obj(r.directLink).enabled, d.directLink.enabled) },
+    video: { enabled: bool(obj(r.video).enabled, d.video.enabled), overlay: bool(obj(r.video).overlay, d.video.overlay) },
   };
 }
 

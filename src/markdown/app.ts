@@ -91,11 +91,21 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: 
   return e;
 }
 
-class MarkdownPage {
+/** 不是浏览器直接打开的 .md 文件时（“存为 Markdown”打开的编辑页），由调用方给出文件名、草稿键和来源说明 */
+export interface MdSource {
+  name: string;
+  /** 草稿按它存 */
+  key: string;
+  /** 顶栏文件名后面的说明 */
+  meta: string;
+}
+
+export class MarkdownPage {
   private s!: MarkdownSettings;
-  private readonly url = location.href.split('#')[0];
+  private readonly url: string;
   private readonly isFile = location.protocol === 'file:';
-  private readonly name = fileNameOf(location.href);
+  private readonly name: string;
+  private readonly metaLabel: string | null;
   /** 磁盘上（或服务器上）的原文，保存成功后更新 */
   private saved: string;
   private text: string;
@@ -127,9 +137,12 @@ class MarkdownPage {
   /** 代码块顶栏、Mermaid 图 */
   private fx = new Blocks(this.body, () => this.resolvedTheme(), (text) => this.toast(text, true));
 
-  constructor(source: string) {
+  constructor(source: string, from?: MdSource) {
     this.saved = source;
     this.text = source;
+    this.url = from?.key ?? location.href.split('#')[0];
+    this.name = from?.name ?? fileNameOf(location.href);
+    this.metaLabel = from?.meta ?? null;
   }
 
   async start(): Promise<void> {
@@ -167,7 +180,7 @@ class MarkdownPage {
       head.appendChild(vp);
     }
 
-    const meta = this.isFile ? `本地文件 · ${formatSize(new Blob([this.saved]).size)}` : `${location.host} · ${formatSize(new Blob([this.saved]).size)}`;
+    const meta = `${this.metaLabel ?? (this.isFile ? '本地文件' : location.host)} · ${formatSize(new Blob([this.saved]).size)}`;
     this.top.innerHTML = `
       <div class="md-file">${ICON.doc}<b></b><span class="md-dot" hidden title="有未保存的修改"></span><span class="meta"></span></div>
       <div class="md-spacer"></div>
@@ -824,17 +837,4 @@ class MarkdownPage {
     this.toastTimer = window.setTimeout(() => t.remove(), small ? 2600 : 6000);
   }
 }
-
-(() => {
-  const w = window as unknown as { __drakMarkdown?: boolean };
-  if (w.__drakMarkdown) return;
-  w.__drakMarkdown = true;
-  const pre = document.body?.firstElementChild;
-  const source = pre?.tagName === 'PRE' ? (pre.textContent ?? '') : (document.body?.textContent ?? '');
-  const page = new MarkdownPage(source.replace(/\r\n?/g, '\n'));
-  page.start().catch((e) => {
-    console.warn('[drak] markdown render failed', e);
-    document.documentElement.setAttribute(MD_ATTR, 'off');
-  });
-})();
 

@@ -61,12 +61,20 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/enhance/picker.ts')], outfile: join(dist, 'enhance-picker.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/enhance/popup.ts')], outfile: join(dist, 'enhance-popup.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/enhance/direct-link.ts')], outfile: join(dist, 'direct-link.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/enhance/video.ts')], outfile: join(dist, 'enhance-video.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/enhance/md-extract.ts')], outfile: join(dist, 'md-extract.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/translate/hover.ts')], outfile: join(dist, 'translate-hover.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/qr/panel.ts')], outfile: join(dist, 'qr-panel.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/shot/page.ts')], outfile: join(dist, 'shot-page.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/shot/view.ts')], outfile: join(dist, 'shot.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/tools/popup.ts')], outfile: join(dist, 'tools-popup.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/ghaccel/content.ts')], outfile: join(dist, 'ghaccel.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/ghaccel/popup.ts')], outfile: join(dist, 'ghaccel-popup.js'), format: 'iife' }),
   build({ ...common, entryPoints: [join(root, 'src/ghaccel/options.ts')], outfile: join(dist, 'ghaccel-options.js'), format: 'iife' }),
   // Markdown 文件：检测脚本很小、每个页面都跑；渲染器（markdown-it、highlight.js、CodeMirror）只在 .md 页面由后台注入
   build({ ...common, entryPoints: [join(root, 'src/markdown/detect.ts')], outfile: join(dist, 'markdown-detect.js'), format: 'iife', sourcemap: false }),
-  build({ ...common, entryPoints: [join(root, 'src/markdown/app.ts')], outfile: join(dist, 'markdown.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/markdown/inject.ts')], outfile: join(dist, 'markdown.js'), format: 'iife' }),
+  build({ ...common, entryPoints: [join(root, 'src/markdown/page.ts')], outfile: join(dist, 'md-page.js'), format: 'iife' }),
   // Mermaid 画图库（约 5MB）：只在文件里真有 mermaid 代码块时才由后台注入；体积大，始终压缩、不带 sourcemap
   build({ ...common, minify: true, sourcemap: false, entryPoints: [join(root, 'src/markdown/mermaid/entry.ts')], outfile: join(dist, 'markdown-mermaid.js'), format: 'iife' }),
   // KaTeX 数学公式（含字体约 600KB）：文件里有公式时才由后台注入
@@ -85,6 +93,9 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/sniff/record/recorder.ts')], outfile: join(dist, 'sniff-record.js'), format: 'iife' }),
 ]);
 copyFileSync(join(root, 'src/sniff/sniff.css'), join(dist, 'sniff.css'));
+copyFileSync(join(root, 'src/shot/shot.html'), join(dist, 'shot.html'));
+copyFileSync(join(root, 'src/shot/shot.css'), join(dist, 'shot.css'));
+copyFileSync(join(root, 'src/markdown/md-page.html'), join(dist, 'md-page.html'));
 copyFileSync(join(root, 'src/sniff/offscreen.html'), join(dist, 'sniff-offscreen.html'));
 
 // 检查更新（src/update/）：弹窗入口和设置页卡片

@@ -40,6 +40,10 @@ function read(): TranslateSettings {
       enabled: $<HTMLInputElement>('fabEnabled').checked,
       hiddenSites: parseSites($<HTMLTextAreaElement>('fabHidden').value),
     },
+    hover: {
+      enabled: $<HTMLInputElement>('hoverEnabled').checked,
+      key: $<HTMLSelectElement>('hoverKey').value as TranslateSettings['hover']['key'],
+    },
   };
 }
 
@@ -93,6 +97,8 @@ async function main(): Promise<void> {
   $<HTMLInputElement>('sameSite').checked = settings.sameSite;
   $<HTMLInputElement>('fabEnabled').checked = settings.fab.enabled;
   $<HTMLTextAreaElement>('fabHidden').value = settings.fab.hiddenSites.join('\n');
+  $<HTMLInputElement>('hoverEnabled').checked = settings.hover.enabled;
+  $<HTMLSelectElement>('hoverKey').value = settings.hover.key;
   // 按钮在页面上被拖动、隐藏时，这里跟着刷新
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes[TRANSLATE_KEY]) return;

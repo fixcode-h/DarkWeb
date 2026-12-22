@@ -66,6 +66,22 @@
   </div>
 
   <section class="card">
+    <h2>悬停翻译段落</h2>
+    <label class="opt">
+      <span>鼠标停在段落上按一下修饰键翻译这一段<small>译文出现在这段下面，再按一次收起；按住不放移到别的段落上会接着翻。和别的键一起按（如 Ctrl+C）不会触发</small></span>
+      <span class="switch small"><input type="checkbox" id="hoverEnabled" /><span></span></span>
+    </label>
+    <label class="field">
+      <span>修饰键</span>
+      <select id="hoverKey">
+        <option value="Control">Ctrl</option>
+        <option value="Alt">Alt</option>
+        <option value="Shift">Shift</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="card">
     <h2>侧边翻译按钮</h2>
     <label class="opt">
       <span>在网页侧边显示翻译按钮<small>点一下翻译，再点一下显示原文；按住可上下拖动、拖到左边或右边</small></span>

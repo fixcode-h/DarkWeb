@@ -6,9 +6,8 @@ import { localizeRoot } from '../i18n/content';
  * 覆盖层放在 Shadow DOM 里，配色照 AgentPanel：中性灰、蓝色强调、10px 圆角、120ms 进场；
  * 字号、栏宽、字体、主题记在设置里，下次打开沿用。
  */
-import { Readability } from '@mozilla/readability';
 import { ENHANCE_KEY, READER_FONT_SIZES, READER_WIDTHS, loadEnhance, normalizeEnhance, saveEnhance, type EnhanceSettings, type ReaderPrefs } from './settings';
-import { sanitizeArticle } from './sanitize';
+import { extractArticle, savePageAsMarkdown, type Article } from './article';
 
 const CSS = `
 :host { all: initial; }
@@ -89,6 +88,7 @@ class Reader implements ReaderApi {
   private shell!: HTMLElement;
   private prefs!: ReaderPrefs;
   private settings!: EnhanceSettings;
+  private article: Article | null = null;
   private prevOverflow = '';
   private prevFocus: Element | null = null;
   private readonly onKey = (e: KeyboardEvent) => {
@@ -111,14 +111,8 @@ class Reader implements ReaderApi {
   private async open(): Promise<void> {
     this.settings = await loadEnhance();
     this.prefs = this.settings.reader;
-    // Readability 会改动传入的文档，给它一份副本
-    const clone = document.cloneNode(true) as Document;
-    let article: ReturnType<Readability['parse']> = null;
-    try {
-      article = new Readability(clone, { charThreshold: 300 }).parse();
-    } catch {
-      article = null;
-    }
+    const article = extractArticle();
+    this.article = article;
     this.host = document.createElement('div');
     this.host.setAttribute('data-drak-reader', '');
     this.host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
@@ -137,25 +131,23 @@ class Reader implements ReaderApi {
         <button data-act="font" title="切换黑体 / 宋体"></button>
         <button data-act="theme" title="切换主题"></button>
         <span class="sep"></span>
+        <button data-act="markdown" title="把正文转成 Markdown，在编辑器里打开">存为 Markdown</button>
+        <span class="sep"></span>
         <button data-act="close" title="退出阅读模式（Esc）">${ICON_CLOSE}</button>
       </div>
       <div class="page"><div class="meta"></div><h1 class="title" data-no-i18n></h1><div class="byline" data-no-i18n></div><div class="content" data-no-i18n></div></div>`;
     const $ = (s: string) => this.shell.querySelector(s) as HTMLElement;
-    if (article?.content && (article.textContent?.trim().length ?? 0) > 80) {
+    if (article) {
       $('.meta').textContent = article.siteName || location.hostname;
-      $('.title').textContent = article.title || document.title;
-      const mins = Math.max(1, Math.round((article.length ?? 0) / 500));
+      $('.title').textContent = article.title;
+      const mins = Math.max(1, Math.round(article.length / 500));
       // 作者是网页内容，阅读时长是界面文字（单独一段，跟着界面语言换）
       const time = document.createElement('span');
       time.setAttribute('data-i18n', '');
       time.textContent = `约 ${mins} 分钟读完`;
       $('.byline').replaceChildren(...(article.byline ? [article.byline, ' · '] : []), time);
-      const body = sanitizeArticle(article.content, location.href);
-      // 正文开头常常再带一遍标题，上面已经显示过了
-      const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, '').toLowerCase();
-      const first = body.querySelector('h1, h2');
-      if (first && norm(first.textContent) === norm($('.title').textContent)) first.remove();
-      $('.content').replaceChildren(body);
+      // 显示用一份副本，存 Markdown 时用原来那份
+      $('.content').replaceChildren(article.body.cloneNode(true));
       if (article.dir) $('.content').dir = article.dir;
       if (article.lang) $('.content').lang = article.lang;
     } else {
@@ -192,6 +184,7 @@ class Reader implements ReaderApi {
   private act(a: string): void {
     const p = this.prefs;
     if (a === 'close') return this.close();
+    if (a === 'markdown') return savePageAsMarkdown(this.article);
     if (a === 'smaller') p.fontSize = this.step(READER_FONT_SIZES, p.fontSize, -1);
     if (a === 'bigger') p.fontSize = this.step(READER_FONT_SIZES, p.fontSize, 1);
     if (a === 'narrow') p.width = this.step(READER_WIDTHS, p.width, -1);
