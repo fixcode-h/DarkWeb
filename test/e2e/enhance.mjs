@@ -25,6 +25,17 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <input id="in" type="text"><input id="pw" type="password"><div id="ce" contenteditable="true"></div>
 </body></html>`;
 
+// 禁止复制的网页：选不中、右键被拦、复制时往剪贴板塞版权尾巴、Ctrl+C 被拦
+const LOCKED = `<!doctype html><html><head><meta charset="utf-8"><title>locked</title>
+<style>body{-webkit-user-select:none;user-select:none}</style></head><body oncontextmenu="return false">
+<p id="lk">受保护的正文内容</p>
+<script>
+window.__hits = [];
+document.addEventListener('copy', (e) => { window.__hits.push('copy'); e.preventDefault(); e.clipboardData.setData('text/plain', '著作权归作者所有'); });
+document.addEventListener('contextmenu', (e) => { window.__hits.push('menu'); e.preventDefault(); });
+document.addEventListener('selectstart', (e) => { window.__hits.push('select'); e.preventDefault(); });
+</script></body></html>`;
+
 const para = (i) => `<p>Paragraph ${i}: long-form reading benefits from a calm layout, steady line length and a typeface that does not tire the eyes. ${'Readers scan less and absorb more when the clutter around the text is gone. '.repeat(3)}</p>`;
 const ARTICLE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Calm reading</title></head><body>
 <nav id="nav"><a href="/">Home</a> <a href="/a">About</a></nav>
@@ -84,7 +95,7 @@ function startServer() {
         return res.end();
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(req.url === '/article' ? ARTICLE : req.url === '/feed' ? feedPage(feedLoads++) : PAGE);
+      res.end(req.url === '/locked' ? LOCKED : req.url === '/article' ? ARTICLE : req.url === '/feed' ? feedPage(feedLoads++) : PAGE);
     });
     server.listen(0, '127.0.0.1', () => done({ server, port: server.address().port }));
   });
@@ -394,6 +405,31 @@ async function main() {
     await yt.waitForSelector('.drak-sub', { state: 'detached' });
     check('字幕：再点一次关闭', true);
     await yt.close();
+
+    // ---- 解除复制限制 ----
+    const lk = await ctx.newPage();
+    await lk.goto(`${base}/locked`);
+    const lockedHits = async () => {
+      await lk.evaluate(() => {
+        window.__hits = [];
+        const p = document.getElementById('lk');
+        p.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+        p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        p.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }));
+      });
+      return lk.evaluate(() => ({ hits: window.__hits.join(','), sel: getComputedStyle(document.getElementById('lk')).userSelect }));
+    };
+    const before = await lockedHits();
+    check('解除复制：没开时网页照常拦截', before.hits === 'select,menu,copy' && before.sel === 'none', JSON.stringify(before));
+    await set('enhance', { unlock: { sites: [`127.0.0.1:${port}`], csdn: true } });
+    await lk.waitForTimeout(200);
+    const after = await lockedHits();
+    check('解除复制：开了之后网页收不到复制、右键、选中事件，文字可选', after.hits === '' && after.sel === 'text', JSON.stringify(after));
+    await set('enhance', { unlock: { sites: [], csdn: true } });
+    await lk.waitForTimeout(200);
+    const undo = await lockedHits();
+    check('解除复制：关掉后恢复网页原样', undo.hits === 'select,menu,copy' && undo.sel === 'none', JSON.stringify(undo));
+    await lk.close();
 
     // ---- 设置页 ----
     const opt = await ctx.newPage();

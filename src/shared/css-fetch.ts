@@ -22,10 +22,21 @@ export async function fetchWithLimit(url: string, maxBytes: number, init: Reques
   }
 }
 
+/**
+ * 只认样式表类型：浏览器对跨域样式表也是这样要求的（类型不对就不应用）。
+ * 不查的话，恶意网页挂一个指向别的网站接口的 <link>，插件会带着用户的 Cookie 把登录后才能看的内容拉回来、
+ * 改写后放进页面，网页就能读到。没写类型的老服务器放行（这种响应不太可能是私密接口）。
+ */
+export function isCssResponse(res: Response): boolean {
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  return type === '' || type === 'text/css';
+}
+
 export async function fetchCssText(url: string, init: RequestInit): Promise<FetchCssResponse> {
   if (!/^https?:/i.test(url)) return { ok: false, error: 'bad url' };
   try {
     const res = await fetchWithLimit(url, MAX_CSS_BYTES, init);
+    if (!isCssResponse(res)) return { ok: false, error: 'not css' };
     let text = await res.text();
     if (text.length > MAX_CSS_BYTES) return { ok: false, error: 'too large' };
     const imports = Array.from(text.matchAll(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)["']?\s*\)?([^;]*);/g));
@@ -33,6 +44,7 @@ export async function fetchCssText(url: string, init: RequestInit): Promise<Fetc
       try {
         const child = new URL(m[1], url).href;
         const r = await fetchWithLimit(child, MAX_CSS_BYTES, init);
+        if (!isCssResponse(r)) continue;
         let t = await r.text();
         const media = m[2].trim();
         if (media && !/^layer/.test(media)) t = `@media ${media} {\n${t}\n}`;

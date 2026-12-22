@@ -68,62 +68,54 @@ function openOrClosedShadowRoot(el: Element): ShadowRoot | null {
 }
 
 /**
- * 记住“本站这一类页面的原生暗色已确认可用”，按路径第一段区分（知乎 /explore、/question 有暗色主题，/signin 没有）。
- * 要在 document_start 同步读到，所以放站点自己的 localStorage（扩展存储是异步的）。
- * 只有确认过的页面类型才跳过并行的动态模式，没确认过的照常试探，不会闪白。
+ * 按站点记住两件事，都按路径第一段区分页面类型（知乎 /explore、/question 有暗色主题，/signin 没有）：
+ * - native：这一类页面的原生暗色已确认可用，下次不必并行跑动态模式试探；
+ * - dark：这一类页面本身就是深色，下次直接让位，省掉整页样式表改写。
+ * 放在扩展自己的存储（MEMO_PREFIX + 主机名），不写进网站的 localStorage：写在那里网站能读到，等于告诉网站装了 Drak。
+ * 扩展存储是异步的，读到之前按“没记录”处理；读到后如果和开头的判断不同，init 里会重启一次（通常在首屏之前）。
  */
-const NATIVE_OK_KEY = '__drak_native_ok';
-const pathKind = () => '/' + (location.pathname.split('/')[1] || '');
-function readVerified(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(NATIVE_OK_KEY) || '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
+const MEMO_PREFIX = 'memo:';
+interface SiteMemo {
+  native: string[];
+  dark: string[];
+  t: number;
 }
-function nativeVerified(): boolean {
-  return readVerified().includes(pathKind());
+let memo: SiteMemo = { native: [], dark: [], t: 0 };
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+function loadMemo(raw: unknown): void {
+  const m = (raw && typeof raw === 'object' ? raw : {}) as Partial<SiteMemo>;
+  memo = { native: strList(m.native), dark: strList(m.dark), t: Number(m.t) || 0 };
 }
-function setNativeVerified(ok: boolean): void {
-  try {
-    const kind = pathKind();
-    const list = readVerified().filter((k) => k !== kind);
-    if (ok) list.push(kind);
-    if (list.length) localStorage.setItem(NATIVE_OK_KEY, JSON.stringify(list.slice(-30)));
-    else localStorage.removeItem(NATIVE_OK_KEY);
-  } catch {
-    /* 存储不可用时每次都试探 */
-  }
+function saveMemo(field: 'native' | 'dark', on: boolean): void {
+  const kind = pathKind();
+  const list = memo[field].filter((k) => k !== kind);
+  if (on) list.push(kind);
+  if (list.length === memo[field].length && on === memo[field].includes(kind)) return;
+  memo = { ...memo, [field]: list.slice(-30), t: Date.now() };
+  const key = MEMO_PREFIX + host;
+  const p = memo.native.length || memo.dark.length ? chrome.storage.local.set({ [key]: memo }) : chrome.storage.local.remove(key);
+  p.catch(() => undefined);
+}
+// 旧版本写在网站 localStorage 里的记录：清掉，不再留痕
+try {
+  localStorage.removeItem('__drak_native_ok');
+  localStorage.removeItem('__drak_page_dark');
+} catch {
+  /* 存储不可用 */
 }
 
-/**
- * 记住“这一类页面本身就是深色”（按路径第一段区分，和原生暗色确认记录同样放在站点自己的 localStorage）。
- * 下次打开时从 document_start 起就不上色，省掉整页样式表改写，也不会先被我们改一遍再撤掉；
- * 页面加载完成后照常复查，网站换回浅色时会清掉记录并重新接管。
- */
-const DARK_KEY = '__drak_page_dark';
-function readDarkKinds(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(DARK_KEY) || '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
+const pathKind = () => '/' + (location.pathname.split('/')[1] || '');
+function nativeVerified(): boolean {
+  return memo.native.includes(pathKind());
+}
+function setNativeVerified(ok: boolean): void {
+  saveMemo('native', ok);
 }
 function rememberedDark(): boolean {
-  return readDarkKinds().includes(pathKind());
+  return memo.dark.includes(pathKind());
 }
 function rememberDark(dark: boolean): void {
-  try {
-    const kind = pathKind();
-    const list = readDarkKinds().filter((k) => k !== kind);
-    if (dark) list.push(kind);
-    if (list.length) localStorage.setItem(DARK_KEY, JSON.stringify(list.slice(-30)));
-    else localStorage.removeItem(DARK_KEY);
-  } catch {
-    /* 存储不可用时每次都重新判断 */
-  }
+  saveMemo('dark', dark);
 }
 
 /** 页面当前（不含我们的样式）是否已是深色。调用前要先撤掉我们的样式 */
@@ -576,8 +568,9 @@ class Drak {
   guard!: Guard;
   session: DynamicSession | null = null;
   private cssCache = new Map<string, Promise<string | null>>();
-  private nativeApplied: { attr?: [string, string | null]; className?: string } | null = null;
+  private nativeApplied: { attr?: [string, string | null]; className?: string; bodyClass?: string } | null = null;
   private nativeObserver: MutationObserver | null = null;
+  private nativeBodyWatched = false;
   private nativeProbing = false;
   private probeFresh = false;
   private cacheText: string | null = null;
@@ -596,9 +589,13 @@ class Drak {
     // 先按默认设置立即开始（不等异步存储），读到真实设置后若有差异再重启
     this.apply();
     chrome.storage.local
-      .get([SETTINGS_KEY, CACHE_PREFIX + host])
+      .get([SETTINGS_KEY, CACHE_PREFIX + host, MEMO_PREFIX + host])
       .then((data) => {
         const s = normalizeSettings(data[SETTINGS_KEY]);
+        // 开头按“没记录”判断的；记录说本页是深色或原生暗色已确认时，结论会不同，要重启
+        const before = [rememberedDark(), nativeVerified()].join();
+        loadMemo(data[MEMO_PREFIX + host]);
+        const memoChanged = before !== [rememberedDark(), nativeVerified()].join();
         const cache = isTop ? readCache(data[CACHE_PREFIX + host], s) : null;
         const changed = this.effectiveKey(s) !== this.effectiveKey(this.settings);
         this.settings = s;
@@ -619,7 +616,7 @@ class Drak {
         }
         this.cacheText = cache;
         this.loaded = true;
-        if (changed) this.restart();
+        if (changed || memoChanged) this.restart();
         else if (this.mode === 'native' || this.reason === 'native-pending') {
           // 设置和默认一致：补写先前推迟的原生暗色 cookie
           const c = this.rule().native?.cookie;
@@ -882,15 +879,33 @@ class Drak {
     const assert = () => {
       if (n.attr && html.getAttribute(n.attr[0]) !== n.attr[1]) html.setAttribute(n.attr[0], n.attr[1]);
       if (n.className && !html.classList.contains(n.className)) html.classList.add(n.className);
+      const body = document.body;
+      if (n.bodyClass && body && !body.classList.contains(n.bodyClass)) {
+        if (this.nativeApplied && this.nativeApplied.bodyClass === undefined) this.nativeApplied.bodyClass = n.bodyClass;
+        body.classList.add(n.bodyClass);
+      }
     };
     this.nativeApplied = {
       attr: n.attr ? [n.attr[0], html.getAttribute(n.attr[0])] : undefined,
       className: n.className && !html.classList.contains(n.className) ? n.className : undefined,
     };
     assert();
-    // 站点脚本可能在初始化时改回去，持续守住
-    this.nativeObserver = new MutationObserver(() => assert());
+    // 站点脚本可能在初始化时改回去，持续守住；body 在 document_start 时还没有，出现后再挂上
+    this.nativeObserver = new MutationObserver(() => {
+      assert();
+      if (n.bodyClass && document.body && !this.nativeBodyWatched) {
+        this.nativeBodyWatched = true;
+        this.nativeObserver?.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+    });
+    this.nativeBodyWatched = false;
     this.nativeObserver.observe(html, { attributes: true, attributeFilter: n.attr ? [n.attr[0], 'class'] : ['class'] });
+    if (n.bodyClass) {
+      if (document.body) {
+        this.nativeBodyWatched = true;
+        this.nativeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      } else this.nativeObserver.observe(html, { childList: true });
+    }
     if (n.cookie && nativeVerified()) {
       // cookie 已在且之前确认过原生暗色可用：服务端已按暗色渲染，不必并行跑动态模式（知乎上能省下约 300ms 主线程）。
       // DOMContentLoaded 时再确认一次，万一没变暗再退回动态模式。
@@ -964,6 +979,7 @@ class Drak {
       else html.setAttribute(a.attr[0], a.attr[1]);
     }
     if (a?.className) html.classList.remove(a.className);
+    if (a?.bodyClass) document.body?.classList.remove(a.bodyClass);
     this.nativeApplied = null;
   }
 

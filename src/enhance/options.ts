@@ -22,6 +22,9 @@ function render(): void {
   $<HTMLSelectElement>('inputTarget').value = s.input.target;
   $<HTMLSelectElement>('inputTarget').disabled = !s.input.enabled;
   $('subsEnabled').checked = s.subtitles.enabled;
+  $('directLink').checked = s.directLink.enabled;
+  $('unlockCsdn').checked = s.unlock.csdn;
+  $<HTMLTextAreaElement>('unlockSites').value = s.unlock.sites.join('\n');
   $<HTMLSelectElement>('selTrigger').value = s.selection.trigger;
   $<HTMLSelectElement>('selTrigger').disabled = !s.selection.enabled;
   $<HTMLSelectElement>('fontFamily').value = s.font.family;
@@ -113,8 +116,10 @@ async function main(): Promise<void> {
     // 阅读模式里改的排版偏好不在这页显示，但要跟上，免得这页保存时写回旧值
     s.reader = next.reader;
     // 播放器里的“译”按钮也会改双语字幕开关
-    if (next.subtitles.enabled !== s.subtitles.enabled) {
+    // 页面右键菜单也会改“解除复制限制的网站”
+    if (next.subtitles.enabled !== s.subtitles.enabled || JSON.stringify(next.unlock) !== JSON.stringify(s.unlock)) {
       s.subtitles = next.subtitles;
+      s.unlock = next.unlock;
       render();
     }
     if (JSON.stringify(next.hideRules) !== JSON.stringify(s.hideRules) && !document.activeElement?.closest('#siteList')) {
@@ -127,6 +132,13 @@ async function main(): Promise<void> {
   bind('inputEnabled', 'change', (el) => (s.input.enabled = el.checked));
   bind('inputTarget', 'change', (el) => (s.input.target = el.value));
   bind('subsEnabled', 'change', (el) => (s.subtitles.enabled = el.checked));
+  bind('directLink', 'change', (el) => (s.directLink.enabled = el.checked));
+  bind('unlockCsdn', 'change', (el) => (s.unlock.csdn = el.checked));
+  $<HTMLTextAreaElement>('unlockSites').addEventListener('change', (e) => {
+    s.unlock.sites = parseSiteLines((e.target as HTMLTextAreaElement).value, siteKeyOf);
+    $<HTMLTextAreaElement>('unlockSites').value = s.unlock.sites.join('\n');
+    void save();
+  });
   bind('selTrigger', 'change', (el) => (s.selection.trigger = el.value as SelectionTrigger));
   bind('fontFamily', 'change', (el) => (s.font.family = el.value as FontFamily));
   bind('fontCustom', 'change', (el) => (s.font.custom = el.value.replace(/[^\p{L}\p{N} ,"'_-]/gu, '')));

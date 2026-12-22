@@ -27,8 +27,6 @@ export interface Settings {
   /** 时段起止，'HH:MM'；起点晚于终点表示跨午夜 */
   scheduleStart: string;
   scheduleEnd: string;
-  /** 使用远程规则（预留，首版只用内置规则） */
-  remoteRules: boolean;
   /**
    * 按站点覆盖模式，'off' 表示该站关闭。键是站点键（见 siteKeyOf）：域名或 IP，非默认端口时带 `:端口`，
    * 如 'zhihu.com'、'192.168.1.10:8080'、'localhost:3000'。不含协议、路径和查询串。
@@ -51,7 +49,6 @@ export const DEFAULT_SETTINGS: Settings = {
   scheduleEnabled: false,
   scheduleStart: '20:00',
   scheduleEnd: '07:00',
-  remoteRules: true,
   siteModes: {},
   userRules: '[]',
 };
@@ -72,6 +69,8 @@ export function normalizeSettings(raw: unknown): Settings {
   if (parseClock(s.scheduleEnd) === null) s.scheduleEnd = DEFAULT_SETTINGS.scheduleEnd;
   s.siteModes = normalizeSiteModes(s.siteModes);
   if (typeof s.userRules !== 'string') s.userRules = '[]';
+  // 旧版本留下的“使用远程规则”开关从来没有实际作用，读到就丢掉
+  delete (s as Partial<Settings> & { remoteRules?: unknown }).remoteRules;
   return s;
 }
 
