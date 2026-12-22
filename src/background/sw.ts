@@ -5,6 +5,7 @@ import { classify, classifySvgText, computeStats, type ImageClass } from '../sha
 import type { AnalyzeResponse, FetchCssResponse, InvertResponse, Request } from '../shared/messages';
 import { fetchCssText, fetchWithLimit } from '../shared/css-fetch';
 import '../translate/background';
+import { prune as pruneTranslateCache } from '../translate/cache';
 import '../enhance/background';
 import '../markdown/background';
 import '../update/background';
@@ -74,7 +75,7 @@ function armScheduleAlarm(s: Settings): void {
 }
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === CACHE_ALARM) return pruneCache();
+  if (alarm.name === CACHE_ALARM) return void Promise.all([pruneCache(), pruneTranslateCache()]);
   if (alarm.name !== SCHEDULE_ALARM) return;
   scheduleRegister();
   await registering;
@@ -96,7 +97,8 @@ async function pruneCache(): Promise<void> {
   const drop: string[] = [];
   const keep: [string, number][] = [];
   for (const [k, v] of Object.entries(all)) {
-    if (!k.startsWith(CACHE_PREFIX)) continue;
+    // memo:<主机名> 是内容脚本按站点记的“本页是深色 / 原生暗色可用”，和配色缓存一起按时间清理
+    if (!k.startsWith(CACHE_PREFIX) && !k.startsWith('memo:')) continue;
     const t = v && typeof v === 'object' ? Number((v as { t?: number }).t) : NaN;
     // 旧版缓存是纯字符串，没有时间戳和主题签名，直接清掉
     if (!isFinite(t) || now - t > CACHE_MAX_AGE) drop.push(k);
@@ -155,16 +157,24 @@ async function fetchCss(url: string): Promise<FetchCssResponse> {
 
 const imageCache = new Map<string, Promise<ImageClass>>();
 
-async function loadImage(url: string): Promise<{ blob: Blob; svg: string | null }> {
-  const res = await fetchWithLimit(url, MAX_IMG_BYTES, { credentials: 'include', cache: 'force-cache' });
+/**
+ * credentials：只做分类（结果只有保留 / 压暗 / 反色三种）时带 Cookie，登录后才有的图标也能判断；
+ * 反色要把整张图做成 data: 地址交还给页面，网页能读出像素，所以不带 Cookie，避免借插件读到别的网站登录后的图片。
+ * 只认 image/* 类型，接口返回的 JSON、HTML 一律不处理。
+ */
+async function loadImage(url: string, credentials: RequestCredentials): Promise<{ blob: Blob; svg: string | null }> {
+  if (!/^https?:/i.test(url)) throw new Error('bad url');
+  const res = await fetchWithLimit(url, MAX_IMG_BYTES, { credentials, cache: 'force-cache' });
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!type.startsWith('image/')) throw new Error('not image');
   const blob = await res.blob();
   if (blob.size > MAX_IMG_BYTES) throw new Error('too large');
-  const isSvg = /svg/i.test(blob.type) || /\.svg(\?|#|$)/i.test(url);
+  const isSvg = type === 'image/svg+xml';
   return { blob, svg: isSvg ? await blob.text() : null };
 }
 
 async function analyze(url: string, dimImages: boolean, backdrop: boolean): Promise<ImageClass> {
-  const { blob, svg } = await loadImage(url);
+  const { blob, svg } = await loadImage(url, 'include');
   if (svg !== null) return classifySvgText(svg);
   const bmp = await createImageBitmap(blob);
   const scale = Math.min(1, 64 / Math.max(bmp.width, bmp.height));
@@ -186,7 +196,7 @@ function toBase64(buf: ArrayBuffer): string {
 }
 
 async function invert(url: string): Promise<InvertResponse> {
-  const { blob, svg } = await loadImage(url);
+  const { blob, svg } = await loadImage(url, 'omit');
   if (svg !== null) {
     const patched = svg.replace(/<svg\b([^>]*)>/i, '<svg$1><style>svg{filter:invert(1) hue-rotate(180deg)}</style>');
     const dataUrl = 'data:image/svg+xml;base64,' + toBase64(new TextEncoder().encode(patched).buffer as ArrayBuffer);

@@ -2,6 +2,7 @@ import { BUILTIN_RULES } from '../shared/builtin-rules';
 import { parseUserRules } from '../shared/rules';
 import { CACHE_PREFIX, SETTINGS_KEY, normalizeSettings, parseClock, type Settings, type SiteMode } from '../shared/settings';
 import { mountAppearance, type AppearanceControls } from '../ui/appearance';
+import { cacheClear as clearTranslateCache } from '../translate/cache';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -147,7 +148,8 @@ $('example').addEventListener('click', () => {
 $('clearCache').addEventListener('click', async () => {
   const keys = await cacheKeys();
   await chrome.storage.local.remove(keys);
-  flash('cacheMsg', `已清空 ${keys.length} 个网站的缓存`);
+  await clearTranslateCache();
+  flash('cacheMsg', `已清空 ${keys.length} 个网站的配色缓存和翻译缓存`);
 });
 
 $('shortcuts').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));

@@ -17,7 +17,9 @@ export const BUILTIN_RULES: SiteRule[] = [
   },
   {
     match: ['*.bilibili.com'],
-    mode: 'dynamic',
+    // B 站自带深色主题（html.bili_dark），切过去比改色准；没有深色主题的页面会自动退回动态配色，下面的规则照样有用
+    mode: 'native',
+    native: { className: 'bili_dark' },
     ignore: [
       // 只排除画面和浮层；整个 .bpx-player-container 排除会让下方弹幕发送栏保持白色（2026-11 线上核实）
       '.bpx-player-video-area',
@@ -43,5 +45,15 @@ export const BUILTIN_RULES: SiteRule[] = [
     mode: 'dynamic',
     // 首页“百度热搜”标题是透明底深灰字 + 红色“搜”的 PNG，彩色部分让自动分类判成保留，深底上看不清（2026-11 线上核实）
     invert: ['.hot-title-icon'],
+  },
+  // ---- 自带深色主题的网站：直接切到网站自己的暗色（2026-12 线上核实，只设下面的属性 / class 整页就是深色） ----
+  { match: ['github.com', 'gist.github.com'], mode: 'native', native: { attr: ['data-color-mode', 'dark'] } },
+  { match: ['www.youtube.com'], mode: 'native', native: { attr: ['dark', ''] } },
+  { match: ['developer.mozilla.org'], mode: 'native', native: { attr: ['data-theme', 'dark'] } },
+  { match: ['*.wikipedia.org'], mode: 'native', native: { className: 'skin-theme-clientpref-night' } },
+  {
+    match: ['stackoverflow.com', '*.stackexchange.com', 'superuser.com', 'serverfault.com', 'askubuntu.com', 'mathoverflow.net'],
+    mode: 'native',
+    native: { bodyClass: 'theme-dark' },
   },
 ];

@@ -1,7 +1,11 @@
+import { siteKeyOf } from '../shared/settings';
+import { loadEnhance, saveEnhance } from './settings';
+import { isCsdn } from './unlock';
 /** 阅读增强的后台部分：右键菜单（翻译选中的文字、阅读模式、屏蔽页面元素）与快捷键。由 sw.ts 以 import 引入 */
 const MENU_SELECTION = 'drak-translate-selection';
 const MENU_READER = 'drak-reader';
 const MENU_PICKER = 'drak-picker';
+const MENU_UNLOCK = 'drak-unlock';
 const PAGES = ['http://*/*', 'https://*/*'];
 
 function createMenus(): void {
@@ -9,6 +13,20 @@ function createMenus(): void {
   chrome.contextMenus?.create({ id: MENU_SELECTION, title: '翻译选中的文字', contexts: ['selection'], documentUrlPatterns: PAGES }, done);
   chrome.contextMenus?.create({ id: MENU_READER, title: '阅读模式', contexts: ['page'], documentUrlPatterns: PAGES }, done);
   chrome.contextMenus?.create({ id: MENU_PICKER, title: '屏蔽页面元素…', contexts: ['page', 'image', 'link'], documentUrlPatterns: PAGES }, done);
+  chrome.contextMenus?.create({ id: MENU_UNLOCK, title: '解除 / 恢复本站复制限制', contexts: ['page', 'selection'], documentUrlPatterns: PAGES }, done);
+}
+
+/** 本站在“解除复制限制的网站”里就去掉（连同覆盖它的上级域名），不在就加上 */
+async function toggleUnlock(url: string): Promise<void> {
+  const site = siteKeyOf(url);
+  if (!site) return;
+  const s = await loadEnhance();
+  const covering = s.unlock.sites.filter((d) => site === d || site.endsWith(`.${d}`));
+  if (covering.length) s.unlock.sites = s.unlock.sites.filter((d) => !covering.includes(d));
+  // CSDN 默认就是解除的：在 CSDN 上点“恢复”等于关掉 CSDN 那个开关
+  else if (s.unlock.csdn && isCsdn(site)) s.unlock.csdn = false;
+  else s.unlock.sites = [...s.unlock.sites, site];
+  await saveEnhance(s);
 }
 chrome.runtime.onInstalled.addListener(createMenus);
 chrome.runtime.onStartup.addListener(createMenus);
@@ -32,6 +50,7 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
     });
   } else if (info.menuItemId === MENU_READER) void runTool(tab.id, 'reader');
   else if (info.menuItemId === MENU_PICKER) void runTool(tab.id, 'picker');
+  else if (info.menuItemId === MENU_UNLOCK && tab.url) void toggleUnlock(tab.url);
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
