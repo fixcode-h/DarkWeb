@@ -1,0 +1,29 @@
+{
+  "name": {
+    "message": "Drak Dark Mode"
+  },
+  "short_name": {
+    "message": "Drak"
+  },
+  "description": {
+    "message": "Adaptive dark mode that recolors by the role of each color instead of inverting. Also page translation, reader mode, element hiding, Markdown viewer and editor, GitHub download accelerator and media sniffer."
+  },
+  "action_title": {
+    "message": "Drak Dark Mode"
+  },
+  "cmd_toggle_site": {
+    "message": "Toggle dark mode on the current site"
+  },
+  "cmd_toggle_global": {
+    "message": "Toggle dark mode globally"
+  },
+  "cmd_toggle_translate": {
+    "message": "Translate page / show original"
+  },
+  "cmd_toggle_reader": {
+    "message": "Open / exit reader mode"
+  },
+  "cmd_pick_element": {
+    "message": "Hide page element (click to pick)"
+  }
+}

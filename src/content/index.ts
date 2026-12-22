@@ -12,6 +12,7 @@ import {
   SETTINGS_KEY,
   msToNextScheduleEdge,
   normalizeSettings,
+  withSiteLook,
   scheduleActive,
   siteModeFor,
   themeSignature,
@@ -591,7 +592,7 @@ class Drak {
     chrome.storage.local
       .get([SETTINGS_KEY, CACHE_PREFIX + host, MEMO_PREFIX + host])
       .then((data) => {
-        const s = normalizeSettings(data[SETTINGS_KEY]);
+        const s = withSiteLook(normalizeSettings(data[SETTINGS_KEY]), site);
         // 开头按“没记录”判断的；记录说本页是深色或原生暗色已确认时，结论会不同，要重启
         const before = [rememberedDark(), nativeVerified()].join();
         loadMemo(data[MEMO_PREFIX + host]);
@@ -626,7 +627,7 @@ class Drak {
       .catch(() => undefined);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local' || !changes[SETTINGS_KEY]) return;
-      const s = normalizeSettings(changes[SETTINGS_KEY].newValue);
+      const s = withSiteLook(normalizeSettings(changes[SETTINGS_KEY].newValue), site);
       // 只有对本页有影响的设置变了才重启（别的网站的模式、规则变化不用整页重算）
       const same = this.effectiveKey(s) === this.effectiveKey(this.settings);
       this.settings = s;

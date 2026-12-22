@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 侧边快捷按钮列里的“嗅探”按钮和它的资源面板（由 translate/fab.ts 挂载）。
  * 点一下开始嗅探当前页面；在嗅探时再点打开资源列表，可以直接下载。
@@ -79,6 +80,7 @@ function toast(text: string): void {
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:2147483647';
   const root = host.attachShadow({ mode: 'closed' });
+  localizeRoot(root);
   root.innerHTML = `<div style="padding:8px 14px;border-radius:8px;background:rgb(20 20 20 / .88);color:#fff;font:13px/1.5 system-ui,sans-serif;box-shadow:0 4px 14px rgb(0 0 0 / .3)"></div>`;
   root.firstElementChild!.textContent = text;
   document.documentElement.append(host);

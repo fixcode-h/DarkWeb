@@ -1,3 +1,4 @@
+import { localizePage } from '../i18n/page';
 /** 阅读增强设置页 */
 import { siteKeyOf } from '../shared/settings';
 import { LANGS } from '../translate/lang';
@@ -154,3 +155,6 @@ async function main(): Promise<void> {
 }
 
 void main();
+
+// 浏览器界面不是中文时换成英文界面
+localizePage();

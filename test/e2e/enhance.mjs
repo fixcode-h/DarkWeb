@@ -130,7 +130,8 @@ async function main() {
     channel: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 900 },
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+    env: { ...process.env, LANGUAGE: 'zh_CN', LC_ALL: 'C.UTF-8' },
+    args: [`--lang=zh-CN`, `--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   try {
     const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));

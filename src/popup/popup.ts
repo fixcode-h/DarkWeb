@@ -1,3 +1,4 @@
+import { localizePage } from '../i18n/page';
 import type { Diagnostics } from '../shared/messages';
 import {
   SETTINGS_KEY,
@@ -6,7 +7,11 @@ import {
   scheduleActive,
   siteKeyOf,
   siteModeFor,
+  siteEntry,
+  withSiteLook,
+  LOOK_KEYS,
   type Settings,
+  type SiteLook,
   type SiteMode,
 } from '../shared/settings';
 import { mountAppearance, type AppearanceControls } from '../ui/appearance';
@@ -46,6 +51,33 @@ async function save(patch: Partial<Settings>): Promise<void> {
   settings = { ...settings, ...patch };
   await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
   render();
+}
+
+/** 本站单独外观的键（可能是上级域名）；没有单独设时为 null */
+function lookKey(): string | null {
+  return host ? siteEntry(settings.siteLooks, host) : null;
+}
+
+/** 外观控件改动：本站单独设了外观就写进本站，否则改全局 */
+async function saveLook(patch: Partial<Settings>): Promise<void> {
+  const k = lookKey();
+  if (!k) return save(patch);
+  const look: SiteLook = { ...settings.siteLooks[k] };
+  for (const f of LOOK_KEYS) if (f in patch) (look as Record<string, unknown>)[f] = patch[f];
+  await save({ siteLooks: { ...settings.siteLooks, [k]: look } });
+}
+
+async function toggleSiteLook(on: boolean): Promise<void> {
+  const siteLooks = { ...settings.siteLooks };
+  const k = lookKey();
+  if (!on && k) delete siteLooks[k];
+  if (on && !k) {
+    // 从当前全局外观起步，再按需调
+    const look: SiteLook = {};
+    for (const f of LOOK_KEYS) (look as Record<string, unknown>)[f] = settings[f];
+    siteLooks[host] = look;
+  }
+  await save({ siteLooks });
 }
 
 async function inject(): Promise<void> {
@@ -145,7 +177,11 @@ function render(): void {
   const a = parseClock(settings.scheduleStart) ?? 0;
   const b = parseClock(settings.scheduleEnd) ?? 0;
   $('scheduleHint').textContent = a === b ? '起止相同，全天启用' : a > b ? '次日' : '';
-  appearance?.update(settings);
+  const k = lookKey();
+  $<HTMLInputElement>('siteLook').checked = !!k;
+  $('siteLookRow').hidden = !host;
+  $('siteLookRow').title = k && k !== host ? `本站跟随 ${k} 的单独外观；关掉后恢复全局外观` : '打开后，下面的主题和滑块只改本站（含子域名），其他网站仍用全局外观';
+  appearance?.update(host ? withSiteLook(settings, host) : settings);
 }
 
 async function setSiteMode(mode: SiteMode): Promise<void> {
@@ -165,8 +201,9 @@ async function main(): Promise<void> {
   host = tab?.url && /^https?:/.test(tab.url) ? siteKeyOf(tab.url) : '';
   $('host').textContent = host || '此页面不支持';
   $('host').closest('.card')?.classList.toggle('unsupported', !host);
-  appearance = mountAppearance($('appearance'), settings, (patch) => void save(patch));
+  appearance = mountAppearance($('appearance'), host ? withSiteLook(settings, host) : settings, (patch) => void saveLook(patch));
   render();
+  $<HTMLInputElement>('siteLook').addEventListener('change', (e) => void toggleSiteLook((e.target as HTMLInputElement).checked));
 
   $<HTMLInputElement>('enabled').addEventListener('change', async (e) => {
     await save({ enabled: (e.target as HTMLInputElement).checked });
@@ -219,3 +256,6 @@ async function main(): Promise<void> {
 
 mountOverlayScrollbar({ top: document.querySelector<HTMLElement>('body.popup > header'), bottom: document.querySelector<HTMLElement>('body.popup > footer') });
 main();
+
+// 浏览器界面不是中文时换成英文界面
+localizePage();

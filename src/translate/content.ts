@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 网页翻译的页面部分（按需注入）。
  *
@@ -666,6 +667,7 @@ function toast(text: string): void {
       '<style>div{position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:340px;padding:10px 14px;border-radius:8px;' +
       'background:#232427;color:#e4e4e4;border:1px solid #3a3c40;box-shadow:0 6px 24px rgba(0,0,0,.35);' +
       'font:13px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;word-break:break-word}</style><div></div>';
+    localizeRoot(toastHost.shadowRoot!);
   }
   toastHost.shadowRoot!.querySelector('div')!.textContent = text;
   if (!toastHost.isConnected) document.documentElement.appendChild(toastHost);

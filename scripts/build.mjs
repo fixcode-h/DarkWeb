@@ -93,6 +93,8 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/update/options.ts')], outfile: join(dist, 'update-options.js'), format: 'iife' }),
 ]);
 copyFileSync(join(root, 'src/update/update.css'), join(dist, 'update.css'));
+// 扩展名称、简介、快捷键说明的中英文（manifest 里的 __MSG_*__）
+cpSync(join(root, 'src/_locales'), join(dist, '_locales'), { recursive: true });
 
 // 静态文件
 for (const f of ['popup/popup.html', 'popup/ui.css', 'options/options.html', 'translate/translate.html', 'enhance/enhance.html']) {

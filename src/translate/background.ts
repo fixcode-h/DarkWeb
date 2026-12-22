@@ -1,3 +1,4 @@
+import { langReady, menuTitle, onMenusRebuild } from '../i18n/background';
 /**
  * 网页翻译的后台部分：翻译请求（缓存、切批、并发、失败自动换引擎）、
  * 按需注入翻译脚本、右键菜单、快捷键、自动翻译站点。
@@ -133,14 +134,17 @@ chrome.commands.onCommand.addListener(async (command) => {
 
 // 右键菜单
 const MENU_ID = 'drak-translate';
-function createMenu(): void {
+async function createMenu(): Promise<void> {
+  // 菜单标题跟随界面语言，先读到偏好
+  await langReady;
   chrome.contextMenus?.create(
-    { id: MENU_ID, title: '翻译此页面 / 显示原文', contexts: ['page', 'selection', 'link'] },
+    { id: MENU_ID, title: menuTitle(MENU_ID, '翻译此页面 / 显示原文'), contexts: ['page', 'selection', 'link'] },
     () => void chrome.runtime.lastError,
   );
 }
 chrome.runtime.onInstalled.addListener(createMenu);
 chrome.runtime.onStartup.addListener(createMenu);
+onMenusRebuild(createMenu);
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_ID && tab?.id !== undefined) void userToggle(tab.id);
 });

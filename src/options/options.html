@@ -47,6 +47,15 @@
         <span>白底截图、图表降低亮度<small>照片不受影响</small></span>
         <span class="switch small"><input type="checkbox" id="dimImages" /><span></span></span>
       </label>
+      <h2 class="sub">界面语言 · Language</h2>
+      <label class="opt">
+        <span>界面语言<small>默认跟随浏览器的语言，中文以外都显示英文</small></span>
+        <select id="uiLang">
+          <option value="auto">跟随浏览器</option>
+          <option value="zh">中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
       <h2 class="sub">快捷键</h2>
       <p class="keys"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>D</kbd> 开关当前网站　<kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd> 全局开关</p>
       <div class="actions"><button id="shortcuts" type="button">修改快捷键</button></div>
@@ -57,6 +66,9 @@
     <h2>按站点的模式</h2>
     <table class="sites" id="sites"><tbody></tbody></table>
     <p id="noSites" class="empty">还没有单独设置过的网站。在弹窗里修改“本站模式”后会出现在这里。</p>
+    <h2 class="sub">单独设了外观的网站</h2>
+    <table class="sites" id="looks"><tbody></tbody></table>
+    <p id="noLooks" class="empty">还没有。在弹窗“外观”右上角打开“仅本站”，就能给这个网站单独调主题和亮度。</p>
   </section>
 
   <section class="card">
@@ -81,6 +93,11 @@
   <div class="grid">
     <section class="card">
       <h2>备份与恢复</h2>
+      <label class="opt">
+        <span>跨设备同步设置<small>用浏览器账号的同步功能，在登录同一账号的电脑之间同步暗色、翻译、阅读增强等设置。翻译服务的密钥不同步。每台电脑各自打开；打开时云端已有设置会以云端为准。</small></span>
+        <span class="switch small"><input type="checkbox" id="syncOn" /><span></span></span>
+      </label>
+      <div class="actions"><button id="syncNow" type="button" hidden>立即同步</button><span id="syncMsg" class="hint"></span></div>
       <p>导出全部设置（外观、站点模式、修正规则）为 JSON 文件，可在另一台设备上导入。</p>
       <div class="actions">
         <button id="exportBtn" type="button">导出设置</button>

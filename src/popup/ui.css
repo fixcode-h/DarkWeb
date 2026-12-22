@@ -91,6 +91,7 @@ a:hover, .link:hover { text-decoration: underline; }
 button.link { background: none; border: 0; padding: 0; height: auto; font: inherit; }
 button.link:hover:not(:disabled) { background: none; }
 .hint { color: var(--subtle); font-size: var(--text-footnote); }
+.hint.err { color: var(--danger); }
 .ok { color: var(--success); font-size: var(--text-footnote); }
 .errors { color: var(--danger); white-space: pre-wrap; font-size: var(--text-footnote); }
 kbd {
@@ -295,6 +296,8 @@ body.popup footer a { white-space: nowrap; }
 .tr-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .tr-head h2 { margin: 0; }
 .tr-head button { height: 28px; padding: 0 12px; }
+.look-site { display: flex; align-items: center; gap: 6px; color: var(--subtle); font-size: var(--text-footnote); cursor: pointer; }
+.look-site[hidden] { display: none; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; color: var(--muted); }
 .field select, .field input[type=text], .field input[type=password] { width: 170px; }
 .tr-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; min-height: 18px; }
