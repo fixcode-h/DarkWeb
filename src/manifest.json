@@ -19,6 +19,7 @@
     { "matches": ["http://*/*", "https://*/*"], "js": ["enhance-selection.js", "enhance-input.js"], "run_at": "document_idle", "all_frames": false },
     { "matches": ["https://www.youtube.com/*"], "js": ["enhance-subtitles.js"], "run_at": "document_idle", "all_frames": false },
     { "matches": ["https://github.com/*"], "js": ["ghaccel.js"], "run_at": "document_idle", "all_frames": false },
+    { "matches": ["https://link.zhihu.com/*", "https://link.csdn.net/*", "https://link.juejin.cn/*", "https://www.jianshu.com/*", "https://weibo.cn/*", "https://gitee.com/*", "https://sspai.com/*", "https://www.oschina.net/*", "https://c.pc.qq.com/*", "https://docs.qq.com/*", "https://www.yuque.com/*", "https://leetcode.cn/*", "https://www.infoq.cn/*", "https://www.douban.com/*", "https://afdian.com/*", "https://www.kdocs.cn/*", "https://hd.nowcoder.com/*", "https://developers.weixin.qq.com/*", "https://steamcommunity.com/*", "https://www.youtube.com/*"], "js": ["direct-link.js"], "run_at": "document_start", "all_frames": false },
     { "matches": ["file:///*", "http://*/*", "https://*/*"], "js": ["markdown-detect.js"], "run_at": "document_start", "all_frames": false }
   ],
   "commands": {

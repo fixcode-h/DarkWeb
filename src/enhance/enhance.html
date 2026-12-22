@@ -121,6 +121,22 @@
     </section>
 
     <section>
+      <h2>复制与外链</h2>
+      <label class="row">
+        <span class="text">外链直达<small>知乎、CSDN、简书、掘金、微博、少数派等网站点外链时的“即将离开”中转页，直接跳到目标网址。</small></span>
+        <span class="switch"><input type="checkbox" id="directLink" /><span></span></span>
+      </label>
+      <label class="row">
+        <span class="text">CSDN 免登录复制、展开全文<small>代码块的“登录后复制”直接复制，正文和折叠的代码自动展开，复制时不带版权尾巴。</small></span>
+        <span class="switch"><input type="checkbox" id="unlockCsdn" /><span></span></span>
+      </label>
+      <div class="row stack">
+        <span class="text">解除复制限制的网站<small>这些网站上可以随意选中、复制、右键，复制时不追加“著作权归作者所有”之类的尾巴；网站自己的右键菜单和拖拽会失效。也可以在页面上右键“解除 / 恢复本站复制限制”。一行一个域名，含子域名。</small></span>
+        <textarea id="unlockSites" spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <section>
       <h2>字体与排版</h2>
       <label class="row">
         <span class="text">网页字体<small>代码、公式、图标不受影响</small></span>

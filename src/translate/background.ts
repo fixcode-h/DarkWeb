@@ -16,24 +16,9 @@ import {
   type TranslatedItem,
 } from './settings';
 import { isAutoSite, rememberSite } from './site-memory';
+import { cacheGetMany, cacheSetMany } from './cache';
 
-const CACHE_MAX = 5000;
 const CONCURRENCY = 4;
-const cache = new Map<string, TranslatedItem>();
-
-function cacheGet(key: string): TranslatedItem | undefined {
-  const v = cache.get(key);
-  if (v) {
-    // 最近使用的挪到末尾
-    cache.delete(key);
-    cache.set(key, v);
-  }
-  return v;
-}
-function cacheSet(key: string, v: TranslatedItem): void {
-  cache.set(key, v);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
-}
 
 let running = 0;
 const waiting: Array<() => void> = [];
@@ -83,15 +68,19 @@ async function translate(req: TranslateRequest): Promise<TranslateResponse> {
       : [preferred, backup];
   let firstError = '';
   for (const engine of order) {
-    const keyOf = (t: string) => `${engine}|${req.to}|${t}`;
-    const items: Array<TranslatedItem | undefined> = req.texts.map((t) => cacheGet(keyOf(t)));
+    // AI 大模型换了接口或模型，译文风格就不同，不能复用之前的缓存
+    const sig = engine === 'llm' ? `${s.llm.baseUrl}#${s.llm.model}` : engine;
+    const keyOf = (t: string) => `${sig}|${req.to}|${t}`;
+    const items = await cacheGetMany(req.texts.map(keyOf));
     const missing = [...new Set(req.texts.filter((_, i) => !items[i]))];
     try {
+      const fresh = new Map<string, TranslatedItem>();
       if (missing.length) {
         const got = await runEngine(engine, missing, req.to, s);
-        missing.forEach((t, i) => cacheSet(keyOf(t), got[i]));
+        missing.forEach((t, i) => fresh.set(t, got[i]));
+        void cacheSetMany(missing.map((t, i) => [keyOf(t), got[i]]));
       }
-      return { ok: true, engine, note: firstError || undefined, items: req.texts.map((t, i) => items[i] ?? cache.get(keyOf(t))!) };
+      return { ok: true, engine, note: firstError || undefined, items: req.texts.map((t, i) => items[i] ?? fresh.get(t)!) };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       firstError ||= `${ENGINE_NAMES[engine]}：${msg}`;

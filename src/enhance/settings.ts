@@ -38,6 +38,13 @@ export interface EnhanceSettings {
   input: { enabled: boolean; target: string };
   /** 视频双语字幕（YouTube）：在原字幕下方显示译文，译成翻译设置里的目标语言 */
   subtitles: { enabled: boolean };
+  /**
+   * 解除复制限制：sites 里的网站（含子域名）放开选中、复制、右键，拦掉网页在复制时追加的版权尾巴；
+   * csdn 打开时 CSDN 默认就这样处理，另外免登录复制代码、自动展开全文
+   */
+  unlock: { sites: string[]; csdn: boolean };
+  /** 外链直达：知乎、CSDN、简书、掘金等网站的“即将离开”中转页直接跳到目标网址 */
+  directLink: { enabled: boolean };
 }
 
 export type ReaderTheme = 'auto' | 'dark' | 'light' | 'sepia';
@@ -62,6 +69,8 @@ export const DEFAULT_ENHANCE: EnhanceSettings = {
   siteCss: {},
   input: { enabled: true, target: 'en' },
   subtitles: { enabled: false },
+  unlock: { sites: [], csdn: true },
+  directLink: { enabled: true },
 };
 
 export const READER_FONT_SIZES = [14, 16, 18, 20, 22, 24, 28] as const;
@@ -105,9 +114,7 @@ export function normalizeEnhance(raw: unknown): EnhanceSettings {
       mode: pick(filter.mode, ['off', 'warm', 'dim', 'gray'] as const, d.filter.mode),
       strength: isFinite(strength) ? Math.round(Math.min(80, Math.max(5, strength))) : d.filter.strength,
     },
-    disabledSites: Array.isArray(r.disabledSites)
-      ? [...new Set(r.disabledSites.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim().toLowerCase()))]
-      : [],
+    disabledSites: siteList(r.disabledSites),
     reader: normalizeReader(r.reader),
     hideRules: normalizeHideRules(r.hideRules),
     siteCss: normalizeSiteCss(r.siteCss),
@@ -116,7 +123,16 @@ export function normalizeEnhance(raw: unknown): EnhanceSettings {
       target: typeof obj(r.input).target === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(obj(r.input).target as string) ? (obj(r.input).target as string) : d.input.target,
     },
     subtitles: { enabled: bool(obj(r.subtitles).enabled, d.subtitles.enabled) },
+    unlock: {
+      sites: siteList(obj(r.unlock).sites),
+      csdn: bool(obj(r.unlock).csdn, d.unlock.csdn),
+    },
+    directLink: { enabled: bool(obj(r.directLink).enabled, d.directLink.enabled) },
   };
+}
+
+function siteList(v: unknown): string[] {
+  return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim().toLowerCase()))] : [];
 }
 
 function nearest(v: unknown, list: readonly number[], d: number): number {
