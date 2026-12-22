@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>截图</title>
+  <link rel="stylesheet" href="ui.css" />
+  <link rel="stylesheet" href="shot.css" />
+</head>
+<body class="shot">
+  <header class="shot-bar">
+    <div class="shot-info">
+      <b id="title" data-no-i18n></b>
+      <span class="hint"><span id="meta" data-no-i18n></span> <span id="note"></span></span>
+    </div>
+    <span class="hint" id="msg" role="status"></span>
+    <button type="button" id="fit" title="在适合窗口和原始大小之间切换">原始大小</button>
+    <button type="button" id="copy">复制图片</button>
+    <button type="button" id="save" class="primary">下载 PNG</button>
+  </header>
+  <main class="shot-view" id="view">
+    <img id="img" alt="" />
+    <p class="hint" id="empty" hidden>截图已过期或不存在。截图只保留最近 5 张。</p>
+  </main>
+  <script src="shot.js"></script>
+</body>
+</html>

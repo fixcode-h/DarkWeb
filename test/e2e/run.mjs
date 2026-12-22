@@ -282,6 +282,29 @@ async function main() {
       const body2 = await again.evaluate(() => window.__t.info(document.body).bgLum);
       check('知乎：确认过原生暗色后直接走原生，不跑动态模式', d2.mode === 'native' && d2.sheets === 0 && d2.timings.startupMainThread <= 5 && body2 < 0.03, `${d2.mode} / sheets ${d2.sheets} / ${d2.timings.startupMainThread}ms / ${body2.toFixed(4)}`);
       await again.close();
+      // 确认记录存在扩展存储里，是异步读的：后台正忙着写、读得比页面加载还慢时，也不能先白跑一遍动态模式，更不能把别的页面类型的记录冲掉
+      const memoKey = `memo:${new URL(Z).hostname}`;
+      const memoBefore = await sw.evaluate(async (k) => {
+        const m = (await chrome.storage.local.get(k))[k];
+        const next = { ...m, native: [...m.native, '/other'] };
+        await chrome.storage.local.set({ [k]: next });
+        return next.native;
+      }, memoKey);
+      const slowRuns = [];
+      for (let i = 0; i < 3; i++) {
+        await sw.evaluate(() => {
+          const big = 'x'.repeat(20e6);
+          for (let n = 0; n < 6; n++) void chrome.storage.local.set({ __busy: big + n });
+        });
+        const slow = await open(Z + `explore?native=1&visit=slow${i}`, 2500);
+        const ds = await diag(slow);
+        slowRuns.push({ mode: ds.mode, sheets: ds.sheets, ms: ds.timings.startupMainThread, ready: await slow.evaluate(() => document.documentElement.hasAttribute('data-drak-ready')) });
+        await slow.close();
+      }
+      await sw.evaluate(() => chrome.storage.local.remove('__busy'));
+      check('知乎：扩展存储读得慢时，确认过原生暗色的页面也不跑动态模式', slowRuns.every((x) => x.mode === 'native' && x.sheets === 0 && x.ms === 0 && x.ready), JSON.stringify(slowRuns));
+      const memoAfter = await sw.evaluate(async (k) => (await chrome.storage.local.get(k))[k]?.native ?? [], memoKey);
+      check('知乎：存储读得慢时不冲掉其他页面类型的确认记录', memoBefore.every((k) => memoAfter.includes(k)), `${memoBefore} -> ${memoAfter}`);
     }
 
     // ---------- 知乎：页面按暗色 cookie 渲染后关闭本站 -> 还原 cookie 并自动刷新成浅色 ----------

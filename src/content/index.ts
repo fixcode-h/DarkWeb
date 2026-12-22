@@ -73,7 +73,8 @@ function openOrClosedShadowRoot(el: Element): ShadowRoot | null {
  * - native：这一类页面的原生暗色已确认可用，下次不必并行跑动态模式试探；
  * - dark：这一类页面本身就是深色，下次直接让位，省掉整页样式表改写。
  * 放在扩展自己的存储（MEMO_PREFIX + 主机名），不写进网站的 localStorage：写在那里网站能读到，等于告诉网站装了 Drak。
- * 扩展存储是异步的，读到之前按“没记录”处理；读到后如果和开头的判断不同，init 里会重启一次（通常在首屏之前）。
+ * 扩展存储是异步的：原生暗色的判断要等读到再做（见 startNative），深色页面的判断读到之前按“没记录”处理，
+ * 读到后和开头的判断不同时 init 里会重启一次（通常在首屏之前）。
  */
 const MEMO_PREFIX = 'memo:';
 interface SiteMemo {
@@ -83,16 +84,24 @@ interface SiteMemo {
 }
 let memo: SiteMemo = { native: [], dark: [], t: 0 };
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** 读到存储之前就要记的：先攒着，读到后补记。直接写会用只有本页的记录冲掉其他页面类型的 */
+let early: Array<[field: 'native' | 'dark', on: boolean, kind: string]> | null = [];
 function loadMemo(raw: unknown): void {
   const m = (raw && typeof raw === 'object' ? raw : {}) as Partial<SiteMemo>;
   memo = { native: strList(m.native), dark: strList(m.dark), t: Number(m.t) || 0 };
+  const todo = early ?? [];
+  early = null;
+  for (const args of todo) saveMemo(...args);
 }
-function saveMemo(field: 'native' | 'dark', on: boolean): void {
-  const kind = pathKind();
+function saveMemo(field: 'native' | 'dark', on: boolean, kind = pathKind()): void {
   const list = memo[field].filter((k) => k !== kind);
   if (on) list.push(kind);
   if (list.length === memo[field].length && on === memo[field].includes(kind)) return;
   memo = { ...memo, [field]: list.slice(-30), t: Date.now() };
+  if (early) {
+    early.push([field, on, kind]);
+    return;
+  }
   const key = MEMO_PREFIX + host;
   const p = memo.native.length || memo.dark.length ? chrome.storage.local.set({ [key]: memo }) : chrome.storage.local.remove(key);
   p.catch(() => undefined);
@@ -584,6 +593,8 @@ class Drak {
   private recheckMisses = 0;
   /** 已读到真实设置（之前按默认设置先跑）；没读到前不改站点 cookie，免得本站已关闭时也被写上 */
   private loaded = false;
+  /** 原生暗色要不要并行试探，得先知道以前确认过没有：正在等扩展存储读出来 */
+  private waitingMemo = false;
   private pendingReload = false;
 
   init(): void {
@@ -617,14 +628,21 @@ class Drak {
         }
         this.cacheText = cache;
         this.loaded = true;
-        if (changed || memoChanged) this.restart();
+        if (changed || memoChanged || this.waitingMemo) this.restart();
         else if (this.mode === 'native' || this.reason === 'native-pending') {
           // 设置和默认一致：补写先前推迟的原生暗色 cookie
           const c = this.rule().native?.cookie;
           if (c) ensureNativeCookie(...c);
         }
+        this.waitingMemo = false;
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // 存储读不出来：按没记录照常试探，不能一直等着
+        if (!this.waitingMemo) return;
+        this.loaded = true;
+        this.restart();
+        this.waitingMemo = false;
+      });
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local' || !changes[SETTINGS_KEY]) return;
       const s = withSiteLook(normalizeSettings(changes[SETTINGS_KEY].newValue), site);
@@ -907,6 +925,12 @@ class Drak {
         this.nativeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       } else this.nativeObserver.observe(html, { childList: true });
     }
+    if (n.cookie && !this.loaded) {
+      // cookie 已在，很可能以前确认过：等存储读出来再决定要不要试探，不先白跑一遍动态模式。
+      // 通常几毫秒；等的时候 data-drak-ready 还没加，基础层保持深色底，不会闪白
+      this.waitingMemo = true;
+      return;
+    }
     if (n.cookie && nativeVerified()) {
       // cookie 已在且之前确认过原生暗色可用：服务端已按暗色渲染，不必并行跑动态模式（知乎上能省下约 300ms 主线程）。
       // DOMContentLoaded 时再确认一次，万一没变暗再退回动态模式。
@@ -933,7 +957,8 @@ class Drak {
     // 原生主题能否生效要等页面样式加载完才知道；期间并行跑动态模式，避免试探失败时闪白。
     // DOMContentLoaded 时动态会话会撤掉自己的样式量一次页面原始颜色：已是深色说明原生主题生效。
     this.nativeProbing = true;
-    this.probeFresh = document.readyState === 'loading';
+    // 等存储时页面可能已经加载完：那期间没改过页面颜色，量到的仍算数
+    this.probeFresh = document.readyState === 'loading' || this.waitingMemo;
     this.mode = 'dynamic';
     this.session = new DynamicSession(this, this.settings, rule, this.guard, this.cacheText);
     this.guard.run('start', () => this.session!.start());
