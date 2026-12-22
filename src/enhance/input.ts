@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 输入框翻译（静态内容脚本，document_idle，只在顶层页面运行）。
  *
@@ -140,6 +141,7 @@ class InputTranslator {
       this.host.setAttribute('data-drak-input', '');
       this.host.style.cssText = 'all: initial; position: fixed; top: 0; left: 0; z-index: 2147483647; pointer-events: none;';
       this.host.attachShadow({ mode: 'open' }).innerHTML = `<style>${CSS}</style><div class="toast"></div>`;
+      localizeRoot(this.host.shadowRoot!);
     }
     if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     const box = this.host.shadowRoot!.querySelector('.toast') as HTMLElement;

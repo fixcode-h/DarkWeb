@@ -44,9 +44,23 @@ export interface FabSettings {
 
 export const TRANSLATE_KEY = 'translate';
 
+/** 默认目标语言跟随浏览器界面语言：中文界面译成简体 / 繁体中文，其他语言译成该语言（不在语言表里就译成英文） */
+function defaultTarget(): string {
+  let ui = '';
+  try {
+    ui = chrome.i18n?.getUILanguage?.() || '';
+  } catch {
+    /* 非扩展环境（单元测试） */
+  }
+  if (!ui || /^zh(-(cn|sg|hans))?$/i.test(ui)) return 'zh-CN';
+  if (/^zh/i.test(ui)) return 'zh-TW';
+  const base = ui.split('-')[0].toLowerCase();
+  return ['en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt', 'it', 'ar', 'vi', 'th', 'id', 'tr'].includes(base) ? base : 'en';
+}
+
 export const DEFAULT_TRANSLATE: TranslateSettings = {
   engine: 'google',
-  target: 'zh-CN',
+  target: defaultTarget(),
   mode: 'bilingual',
   style: 'dim',
   fallback: true,

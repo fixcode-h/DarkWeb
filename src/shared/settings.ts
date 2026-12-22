@@ -34,7 +34,12 @@ export interface Settings {
   siteModes: Record<string, SiteMode>;
   /** 用户站点规则（JSON 文本） */
   userRules: string;
+  /** 按站点单独设的外观（键同 siteModes，含子域名）；没写的项跟随全局 */
+  siteLooks: Record<string, SiteLook>;
 }
+
+export const LOOK_KEYS = ['theme', 'brightness', 'contrast', 'saturation', 'imageBrightness'] as const;
+export type SiteLook = Partial<Pick<Settings, (typeof LOOK_KEYS)[number]>>;
 
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
@@ -51,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scheduleEnd: '07:00',
   siteModes: {},
   userRules: '[]',
+  siteLooks: {},
 };
 
 export const SETTINGS_KEY = 'settings';
@@ -69,6 +75,7 @@ export function normalizeSettings(raw: unknown): Settings {
   if (parseClock(s.scheduleEnd) === null) s.scheduleEnd = DEFAULT_SETTINGS.scheduleEnd;
   s.siteModes = normalizeSiteModes(s.siteModes);
   if (typeof s.userRules !== 'string') s.userRules = '[]';
+  s.siteLooks = normalizeSiteLooks(s.siteLooks);
   // 旧版本留下的“使用远程规则”开关从来没有实际作用，读到就丢掉
   delete (s as Partial<Settings> & { remoteRules?: unknown }).remoteRules;
   return s;
@@ -131,22 +138,53 @@ function normalizeSiteModes(raw: unknown): Record<string, SiteMode> {
   return out;
 }
 
+function normalizeSiteLooks(raw: unknown): Record<string, SiteLook> {
+  const out: Record<string, SiteLook> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = siteKeyOf(k);
+    if (!key || !v || typeof v !== 'object') continue;
+    const r = v as Record<string, unknown>;
+    const look: SiteLook = {};
+    if (THEME_IDS.includes(r.theme as ThemeId)) look.theme = r.theme as ThemeId;
+    for (const [f, lo] of [['brightness', 0], ['contrast', 0], ['saturation', 0], ['imageBrightness', 30]] as const) {
+      if (typeof r[f] === 'number' && isFinite(r[f] as number)) look[f] = Math.min(100, Math.max(lo, Math.round(r[f] as number)));
+    }
+    if (Object.keys(look).length) out[key] = look;
+  }
+  return out;
+}
+
+/**
+ * 按站点键查表：端口是站点的一部分，域名逐级回退到上级域名，IP 和 localhost 只精确匹配。返回命中的键
+ */
+export function siteEntry<T>(map: Record<string, T>, host: string): string | null {
+  const [name, port] = splitSiteKey(siteKeyOf(host));
+  if (!name) return null;
+  const suffix = port ? `:${port}` : '';
+  if (isBareHost(name)) return map[name + suffix] !== undefined ? name + suffix : null;
+  const parts = name.split('.');
+  for (let i = 0; i < parts.length - 1; i++) {
+    const k = parts.slice(i).join('.') + suffix;
+    if (map[k] !== undefined) return k;
+  }
+  return null;
+}
+
+/** 本站生效的设置：外观各项用本站单独设的值，其余跟随全局 */
+export function withSiteLook(s: Settings, host: string): Settings {
+  const k = siteEntry(s.siteLooks, host);
+  return k ? { ...s, ...s.siteLooks[k] } : s;
+}
+
 /**
  * 查站点模式。host 可以是 location.host 或整条网址。
  * 端口是站点的一部分：'192.168.1.10:8080' 只管这个端口，不带端口的键只管默认端口。
  * 域名逐级回退到上级域名（www.zhihu.com -> zhihu.com，端口保持不变）；IP 和 localhost 只精确匹配。
  */
 export function siteModeFor(settings: Settings, host: string): SiteMode {
-  const [name, port] = splitSiteKey(siteKeyOf(host));
-  if (!name) return 'auto';
-  const suffix = port ? `:${port}` : '';
-  if (isBareHost(name)) return settings.siteModes[name + suffix] ?? 'auto';
-  const parts = name.split('.');
-  for (let i = 0; i < parts.length - 1; i++) {
-    const m = settings.siteModes[parts.slice(i).join('.') + suffix];
-    if (m) return m;
-  }
-  return 'auto';
+  const k = siteEntry(settings.siteModes, host);
+  return k ? settings.siteModes[k] : 'auto';
 }
 
 /**

@@ -1,3 +1,4 @@
+import { localizePage } from '../i18n/page';
 /** 翻译设置页：改动即保存 */
 import { LANGS } from './lang';
 import { ENGINE_NAMES, TRANSLATE_KEY, loadTranslate, normalizeTranslate, saveTranslate, siteKeyOf, type TranslateResponse, type TranslateSettings } from './settings';
@@ -106,3 +107,6 @@ async function main(): Promise<void> {
 }
 
 if (typeof document !== 'undefined') void main();
+
+// 浏览器界面不是中文时换成英文界面
+localizePage();

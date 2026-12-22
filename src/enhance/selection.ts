@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 划词翻译（静态内容脚本，document_idle，只在顶层页面运行）。
  *
@@ -171,6 +172,7 @@ class SelectionTranslator {
       this.host.dataset.drakSelection = '';
       this.host.style.cssText = 'all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;';
       const shadow = this.host.attachShadow({ mode: 'open' });
+      localizeRoot(shadow);
       shadow.innerHTML = `<style>${CSS}</style><div class="root"></div>`;
       this.root = shadow.querySelector('.root')!;
     }

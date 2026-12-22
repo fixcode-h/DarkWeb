@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * YouTube 双语字幕（静态内容脚本，只在 www.youtube.com 运行）。
  *
@@ -95,6 +96,7 @@ class Subtitles {
       btn.innerHTML = '<span>译</span>';
       btn.addEventListener('click', () => void this.toggle());
       controls.prepend(btn);
+      localizeRoot(btn);
       this.syncButton();
     }
     const container = document.querySelector('#movie_player .ytp-caption-window-container');

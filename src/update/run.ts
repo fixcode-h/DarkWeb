@@ -1,3 +1,4 @@
+import { isEnglishUi } from '../i18n/core';
 /**
  * 检查更新的执行部分：请求 GitHub、存结果、更新图标角标。
  * 后台定时检查和设置页的“检查更新”按钮都调这里（扩展页面里也能直接用 chrome.action / storage）。
@@ -29,7 +30,7 @@ export async function loadState(): Promise<UpdateState | null> {
 export async function refreshBadge(state?: UpdateState | null): Promise<void> {
   const s = state === undefined ? await loadState() : state;
   const on = hasUpdate(s, currentVersion());
-  await chrome.action.setBadgeText({ text: on ? '新' : '' });
+  await chrome.action.setBadgeText({ text: on ? (isEnglishUi() ? 'New' : '新') : '' });
   if (on) await chrome.action.setBadgeBackgroundColor({ color: '#257de0' });
 }
 

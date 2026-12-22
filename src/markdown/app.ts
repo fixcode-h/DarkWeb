@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * Markdown 页面（由后台注入到浏览器直接显示的 .md 源文件页面）。
  * 把纯文本页换成：阅读（目录 + 渲染）/ 分栏（源码 + 实时预览）/ 源码 三种视图，
@@ -221,6 +222,7 @@ class MarkdownPage {
     this.main.append(this.toc, this.editorBox, this.preview);
     this.app.append(this.top, this.fmt, this.main, this.status);
     document.body.replaceChildren(this.app);
+    localizeRoot(this.app);
     document.documentElement.setAttribute(MD_ATTR, 'render');
 
     this.top.addEventListener('click', (e) => this.onTopClick(e));
@@ -435,7 +437,12 @@ class MarkdownPage {
     this.headings = r.headings;
     this.words = r.words;
     const frag = sanitizeMarkdownHtml(r.html, location.href);
-    if (!this.text.trim()) this.body.replaceChildren(el('p', 'md-empty', '空文件。点“编辑”开始写。'));
+    if (!this.text.trim()) {
+      // 空文件提示在正文区里，标成界面文字才会跟着界面语言换
+      const empty = el('p', 'md-empty', '空文件。点“编辑”开始写。');
+      empty.setAttribute('data-i18n', '');
+      this.body.replaceChildren(empty);
+    }
     else this.body.replaceChildren(frag);
     this.fx.decorate();
     this.blocks = Array.from(this.body.querySelectorAll<HTMLElement>('[data-line]'))

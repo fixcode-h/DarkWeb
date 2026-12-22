@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 屏蔽页面元素（按需注入：右键“屏蔽页面元素”、快捷键）。
  *
@@ -74,6 +75,7 @@ class Picker implements PickerApi {
     this.host.setAttribute('data-drak-picker', '');
     this.host.style.cssText = 'all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;';
     const shadow = this.host.attachShadow({ mode: 'open' });
+    localizeRoot(shadow);
     shadow.innerHTML = `<style>${CSS}</style><div class="root">
       <div class="box"></div><div class="tag"></div>
       <div class="bar" style="pointer-events:auto" role="toolbar" aria-label="屏蔽页面元素">

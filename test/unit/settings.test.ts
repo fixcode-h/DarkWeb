@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
+  withSiteLook,
   excludePatternsFor,
   msToNextScheduleEdge,
   normalizeSettings,
@@ -175,5 +176,20 @@ describe('themeSignature', () => {
     expect(themeSignature({ ...DEFAULT_SETTINGS, dimImages: false, siteModes: { 'a.com': 'off' } })).toBe(a);
     expect(themeSignature({ ...DEFAULT_SETTINGS, theme: 'warm' })).not.toBe(a);
     expect(themeSignature({ ...DEFAULT_SETTINGS, brightness: 60 })).not.toBe(a);
+  });
+});
+
+describe('按站点的外观', () => {
+  it('本站和子域名用单独的外观，没写的项和其他网站跟随全局', () => {
+    const s = normalizeSettings({ brightness: 50, theme: 'default', siteLooks: { 'www.zhihu.com': { theme: 'black', brightness: 20 } } });
+    expect(Object.keys(s.siteLooks)).toEqual(['zhihu.com']);
+    const z = withSiteLook(s, 'zhuanlan.zhihu.com');
+    expect([z.theme, z.brightness, z.contrast]).toEqual(['black', 20, 50]);
+    const b = withSiteLook(s, 'www.bilibili.com');
+    expect([b.theme, b.brightness]).toEqual(['default', 50]);
+  });
+  it('非法值丢掉，数值夹到范围内', () => {
+    const s = normalizeSettings({ siteLooks: { 'a.com': { theme: 'neon', brightness: 300, imageBrightness: 5 }, 'b.com': { theme: 'x' } } });
+    expect(s.siteLooks).toEqual({ 'a.com': { brightness: 100, imageBrightness: 30 } });
   });
 });

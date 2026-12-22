@@ -1,8 +1,11 @@
+import { localizePage } from '../i18n/page';
 import { BUILTIN_RULES } from '../shared/builtin-rules';
 import { parseUserRules } from '../shared/rules';
 import { CACHE_PREFIX, SETTINGS_KEY, normalizeSettings, parseClock, type Settings, type SiteMode } from '../shared/settings';
-import { mountAppearance, type AppearanceControls } from '../ui/appearance';
+import { THEME_TEXT, mountAppearance, type AppearanceControls } from '../ui/appearance';
 import { cacheClear as clearTranslateCache } from '../translate/cache';
+import { mountSync } from '../sync/options';
+import { mountLangSelect } from '../i18n/options';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -51,6 +54,7 @@ function render(): void {
   $('times').classList.toggle('muted', !settings.scheduleEnabled);
   appearance.update(settings);
   renderSites();
+  renderLooks();
 }
 
 function renderSites(): void {
@@ -84,6 +88,39 @@ function renderSites(): void {
   }
 }
 
+/** 单独设了外观的网站：列出和全局不同的几项，可一键恢复跟随全局 */
+function renderLooks(): void {
+  const tbody = $('looks').querySelector('tbody')!;
+  tbody.textContent = '';
+  const entries = Object.entries(settings.siteLooks).sort((a, b) => a[0].localeCompare(b[0]));
+  $('noLooks').style.display = entries.length ? 'none' : '';
+  for (const [host, look] of entries) {
+    const tr = document.createElement('tr');
+    const a = document.createElement('td');
+    a.textContent = host;
+    const b = document.createElement('td');
+    const parts: string[] = [];
+    if (look.theme) parts.push(THEME_TEXT[look.theme]);
+    if (look.brightness !== undefined) parts.push(`背景亮度 ${look.brightness}`);
+    if (look.contrast !== undefined) parts.push(`对比度 ${look.contrast}`);
+    if (look.saturation !== undefined) parts.push(`饱和度 ${look.saturation}`);
+    if (look.imageBrightness !== undefined) parts.push(`图片亮度 ${look.imageBrightness}%`);
+    b.textContent = parts.join(' · ');
+    b.className = 'hint';
+    const c = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.textContent = '恢复全局外观';
+    btn.addEventListener('click', () => {
+      const siteLooks = { ...settings.siteLooks };
+      delete siteLooks[host];
+      void save({ siteLooks });
+    });
+    c.appendChild(btn);
+    tr.append(a, b, c);
+    tbody.appendChild(tr);
+  }
+}
+
 function fmtBytes(n: number): string {
   return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
@@ -108,6 +145,8 @@ async function load(): Promise<void> {
   appearance = mountAppearance($('appearance'), settings, (patch) => void save(patch));
   render();
   void renderCache();
+  mountSync();
+  mountLangSelect();
 
   for (const id of ['enabled', 'followSystem', 'scheduleEnabled', 'dimImages', 'skipDarkPages'] as const) {
     $<HTMLInputElement>(id).addEventListener('change', (e) => void save({ [id]: (e.target as HTMLInputElement).checked } as Partial<Settings>));
@@ -194,3 +233,6 @@ $<HTMLInputElement>('importFile').addEventListener('change', async (e) => {
 });
 
 void load();
+
+// 浏览器界面不是中文时换成英文界面
+localizePage();
