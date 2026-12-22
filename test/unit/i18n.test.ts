@@ -19,7 +19,8 @@ describe('英文界面', () => {
       html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
       const texts = [...html.matchAll(/>([^<>]+)</g)].map((m) => m[1]);
       texts.push(...[...html.matchAll(/(?:title|placeholder|aria-label|alt)="([^"]*)"/g)].map((m) => m[1]));
-      for (const t of texts) if (/[\u4e00-\u9fff]/.test(t) && /[\u4e00-\u9fff]/.test(translateWith(EN, t))) missing.push(`${f}: ${t.trim()}`);
+      // 词表里特意保留原样的（语言名“中文”）不算漏
+      for (const t of texts) if (/[\u4e00-\u9fff]/.test(t) && !(t.trim() in EN) && /[\u4e00-\u9fff]/.test(translateWith(EN, t))) missing.push(`${f}: ${t.trim()}`);
     }
     expect(missing).toEqual([]);
   });
