@@ -137,7 +137,8 @@ async function main() {
     downloadsPath: downloads,
     // 中文文件名需要 UTF-8 区域设置（CI 容器默认是 C）
     env: { ...process.env, LANG: 'C.UTF-8' },
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+    env: { ...process.env, LANGUAGE: 'zh_CN', LC_ALL: 'C.UTF-8' },
+    args: [`--lang=zh-CN`, `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   });
   try {
     const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));

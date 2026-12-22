@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * GitHub 加速下载：在 github.com 的下载入口旁加“⚡ 加速”，或直接把原下载链接改走加速节点。
  * 覆盖：Code 下拉的 Download ZIP 和 HTTPS clone 地址、Releases 附件与源码包、Tags 页源码包、单文件页 Raw。
@@ -59,6 +60,7 @@ function makeBtn(href: string, orig: string, text: string, extraClass = ''): HTM
   a.title = `经 ${nodeHost(node)} 加速下载（第三方代理）\n${href}`;
   a.innerHTML = BOLT;
   a.append(text);
+  localizeRoot(a);
   return a;
 }
 
@@ -96,6 +98,7 @@ function handleCodeMenu(a: HTMLAnchorElement): void {
   const label = link.querySelector('[data-component="ActionList.Item.Label"]') ?? link.querySelector('span:last-child');
   if (label) {
     label.textContent = '加速下载 ZIP';
+    localizeRoot(label);
     const tag = document.createElement('span');
     tag.className = 'drak-gha-node';
     tag.textContent = nodeHost(node);
@@ -191,6 +194,7 @@ function toast(text: string): void {
     t.className = 'drak-gha-toast';
     t.setAttribute('role', 'status');
     document.body.append(t);
+    localizeRoot(t);
   }
   t.textContent = text;
   clearTimeout(toastTimer);

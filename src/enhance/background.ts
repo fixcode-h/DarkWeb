@@ -1,3 +1,4 @@
+import { langReady, menuTitle, onMenusRebuild } from '../i18n/background';
 import { siteKeyOf } from '../shared/settings';
 import { loadEnhance, saveEnhance } from './settings';
 import { isCsdn } from './unlock';
@@ -8,12 +9,14 @@ const MENU_PICKER = 'drak-picker';
 const MENU_UNLOCK = 'drak-unlock';
 const PAGES = ['http://*/*', 'https://*/*'];
 
-function createMenus(): void {
+async function createMenus(): Promise<void> {
+  // 菜单标题跟随界面语言，先读到偏好
+  await langReady;
   const done = () => void chrome.runtime.lastError;
-  chrome.contextMenus?.create({ id: MENU_SELECTION, title: '翻译选中的文字', contexts: ['selection'], documentUrlPatterns: PAGES }, done);
-  chrome.contextMenus?.create({ id: MENU_READER, title: '阅读模式', contexts: ['page'], documentUrlPatterns: PAGES }, done);
-  chrome.contextMenus?.create({ id: MENU_PICKER, title: '屏蔽页面元素…', contexts: ['page', 'image', 'link'], documentUrlPatterns: PAGES }, done);
-  chrome.contextMenus?.create({ id: MENU_UNLOCK, title: '解除 / 恢复本站复制限制', contexts: ['page', 'selection'], documentUrlPatterns: PAGES }, done);
+  chrome.contextMenus?.create({ id: MENU_SELECTION, title: menuTitle(MENU_SELECTION, '翻译选中的文字'), contexts: ['selection'], documentUrlPatterns: PAGES }, done);
+  chrome.contextMenus?.create({ id: MENU_READER, title: menuTitle(MENU_READER, '阅读模式'), contexts: ['page'], documentUrlPatterns: PAGES }, done);
+  chrome.contextMenus?.create({ id: MENU_PICKER, title: menuTitle(MENU_PICKER, '屏蔽页面元素…'), contexts: ['page', 'image', 'link'], documentUrlPatterns: PAGES }, done);
+  chrome.contextMenus?.create({ id: MENU_UNLOCK, title: menuTitle(MENU_UNLOCK, '解除 / 恢复本站复制限制'), contexts: ['page', 'selection'], documentUrlPatterns: PAGES }, done);
 }
 
 /** 本站在“解除复制限制的网站”里就去掉（连同覆盖它的上级域名），不在就加上 */
@@ -30,6 +33,7 @@ async function toggleUnlock(url: string): Promise<void> {
 }
 chrome.runtime.onInstalled.addListener(createMenus);
 chrome.runtime.onStartup.addListener(createMenus);
+onMenusRebuild(createMenus);
 
 /** 注入阅读模式 / 元素屏蔽脚本：脚本自己判断是打开还是关闭 */
 export async function runTool(tabId: number, tool: 'reader' | 'picker'): Promise<boolean> {

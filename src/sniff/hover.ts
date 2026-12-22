@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 视频右上角的悬浮“下载”按钮（设置里默认关）。鼠标停在够大的视频上时出现，点了开始嗅探并打开资源面板。
  * 不改页面的 DOM 树：按钮挂在 <html> 下的封闭 Shadow DOM 里，用 fixed 定位贴到视频右上角。
@@ -50,6 +51,7 @@ export class VideoHover {
     host.setAttribute('translate', 'no');
     host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483646';
     const root = host.attachShadow({ mode: 'closed' });
+    localizeRoot(root);
     root.innerHTML = `<style>${CSS}</style><button type="button" aria-label="下载这个视频">${this.icon}<span>下载</span></button>`;
     this.btn = root.querySelector('button')!;
     this.btn.addEventListener('click', (e) => {

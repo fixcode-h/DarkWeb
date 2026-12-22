@@ -33,7 +33,8 @@ async function main() {
     channel: 'chromium',
     headless: true,
     viewport: { width: 980, height: 1400 },
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+    env: { ...process.env, LANGUAGE: 'zh_CN', LC_ALL: 'C.UTF-8' },
+    args: [`--lang=zh-CN`, `--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   let api = { status: 200, body: [] };
   await ctx.route('https://api.github.com/**', (route) =>
@@ -122,7 +123,8 @@ async function storeChecks() {
   const ctx = await chromium.launchPersistentContext(userData, {
     channel: 'chromium',
     headless: true,
-    args: [`--disable-extensions-except=${storeDist}`, `--load-extension=${storeDist}`],
+    env: { ...process.env, LANGUAGE: 'zh_CN', LC_ALL: 'C.UTF-8' },
+    args: [`--lang=zh-CN`, `--disable-extensions-except=${storeDist}`, `--load-extension=${storeDist}`],
   });
   let github = 0;
   await ctx.route('https://api.github.com/**', (route) => {

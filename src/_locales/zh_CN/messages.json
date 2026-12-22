@@ -1,0 +1,29 @@
+{
+  "name": {
+    "message": "Drak 暗色模式"
+  },
+  "short_name": {
+    "message": "Drak"
+  },
+  "description": {
+    "message": "自适应暗色模式：按颜色角色重新配色，不做简单反色。另含网页翻译、阅读模式、元素屏蔽、Markdown 渲染编辑、GitHub 加速下载与网页音视频嗅探。"
+  },
+  "action_title": {
+    "message": "Drak 暗色模式"
+  },
+  "cmd_toggle_site": {
+    "message": "开关当前网站的暗色模式"
+  },
+  "cmd_toggle_global": {
+    "message": "全局开关暗色模式"
+  },
+  "cmd_toggle_translate": {
+    "message": "翻译当前页面 / 显示原文"
+  },
+  "cmd_toggle_reader": {
+    "message": "打开 / 退出阅读模式"
+  },
+  "cmd_pick_element": {
+    "message": "屏蔽页面元素（点选隐藏）"
+  }
+}

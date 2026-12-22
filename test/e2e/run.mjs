@@ -73,9 +73,13 @@ async function main() {
     channel: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 900 },
+    // Linux 上 Chrome 的界面语言看 LANGUAGE 环境变量（--lang 不管用）
+    env: { ...process.env, LANGUAGE: 'zh_CN', LC_ALL: 'C.UTF-8' },
     args: [
       `--disable-extensions-except=${dist}`,
       `--load-extension=${dist}`,
+      // 断言用的是中文界面文字；英文界面另有单元测试
+      `--lang=zh-CN`,
       '--host-resolver-rules=MAP *.zhihu.com 127.0.0.1, MAP *.zhimg.com 127.0.0.1, MAP *.bilibili.com 127.0.0.1, MAP *.hdslb.com 127.0.0.1',
     ],
   });

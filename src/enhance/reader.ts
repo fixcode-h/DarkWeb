@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 阅读模式（按需注入：右键“阅读模式”、快捷键、设置页说明里的入口）。
  *
@@ -122,6 +123,7 @@ class Reader implements ReaderApi {
     this.host.setAttribute('data-drak-reader', '');
     this.host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
     const shadow = this.host.attachShadow({ mode: 'open' });
+    localizeRoot(shadow);
     shadow.innerHTML = `<style>${CSS}</style><div class="shell" role="dialog" aria-modal="true" aria-label="阅读模式" tabindex="-1"></div>`;
     this.shell = shadow.querySelector('.shell')!;
     this.shell.innerHTML = `
@@ -137,13 +139,17 @@ class Reader implements ReaderApi {
         <span class="sep"></span>
         <button data-act="close" title="退出阅读模式（Esc）">${ICON_CLOSE}</button>
       </div>
-      <div class="page"><div class="meta"></div><h1 class="title"></h1><div class="byline"></div><div class="content"></div></div>`;
+      <div class="page"><div class="meta"></div><h1 class="title" data-no-i18n></h1><div class="byline" data-no-i18n></div><div class="content" data-no-i18n></div></div>`;
     const $ = (s: string) => this.shell.querySelector(s) as HTMLElement;
     if (article?.content && (article.textContent?.trim().length ?? 0) > 80) {
       $('.meta').textContent = article.siteName || location.hostname;
       $('.title').textContent = article.title || document.title;
       const mins = Math.max(1, Math.round((article.length ?? 0) / 500));
-      $('.byline').textContent = [article.byline, `约 ${mins} 分钟读完`].filter(Boolean).join(' · ');
+      // 作者是网页内容，阅读时长是界面文字（单独一段，跟着界面语言换）
+      const time = document.createElement('span');
+      time.setAttribute('data-i18n', '');
+      time.textContent = `约 ${mins} 分钟读完`;
+      $('.byline').replaceChildren(...(article.byline ? [article.byline, ' · '] : []), time);
       const body = sanitizeArticle(article.content, location.href);
       // 正文开头常常再带一遍标题，上面已经显示过了
       const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, '').toLowerCase();

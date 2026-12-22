@@ -4,6 +4,7 @@
 import { classify, classifySvgText, computeStats, type ImageClass } from '../shared/image-stats';
 import type { AnalyzeResponse, FetchCssResponse, InvertResponse, Request } from '../shared/messages';
 import { fetchCssText, fetchWithLimit } from '../shared/css-fetch';
+import { langReady, menuTitle, onMenusRebuild } from '../i18n/background';
 import '../translate/background';
 import { prune as pruneTranslateCache } from '../translate/cache';
 import '../enhance/background';
@@ -11,6 +12,7 @@ import '../markdown/background';
 import '../update/background';
 import '../ghaccel/background';
 import '../sniff/background';
+import '../sync/background';
 import {
   CACHE_PREFIX,
   DEFAULT_SETTINGS,
@@ -124,14 +126,17 @@ chrome.runtime.onStartup.addListener(scheduleRegister);
 
 // ---- 右键菜单：开关本站暗色 ----
 const DARK_MENU_ID = 'drak-toggle-site';
-function createDarkMenu(): void {
+async function createDarkMenu(): Promise<void> {
+  // 菜单标题跟随界面语言，先读到偏好
+  await langReady;
   chrome.contextMenus?.create(
-    { id: DARK_MENU_ID, title: '暗色模式：开关本站（Alt+Shift+D）', contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] },
+    { id: DARK_MENU_ID, title: menuTitle(DARK_MENU_ID, '暗色模式：开关本站（Alt+Shift+D）'), contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] },
     () => void chrome.runtime.lastError,
   );
 }
 chrome.runtime.onInstalled.addListener(createDarkMenu);
 chrome.runtime.onStartup.addListener(createDarkMenu);
+onMenusRebuild(createDarkMenu);
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== DARK_MENU_ID || !tab?.url || !/^https?:/.test(tab.url)) return;
   const s = await toggleSite(tab.url);

@@ -1,3 +1,4 @@
+import { localizeRoot } from '../i18n/content';
 /**
  * 页面侧边的翻译快捷按钮（静态内容脚本，只在顶层页面运行）。
  *
@@ -100,6 +101,7 @@ class Fab {
     host.className = 'notranslate';
     host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483646';
     const root = host.attachShadow({ mode: 'closed' });
+    localizeRoot(root);
     root.innerHTML = `<style>${CSS}${SNIFF_CSS}</style>
       <div class="wrap" part="wrap">
         <button class="tab btn" type="button" aria-label="翻译此页面"><span class="ring"></span><span class="label">译</span></button>
